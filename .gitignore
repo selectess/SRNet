@@ -1,0 +1,33 @@
+# Secrets & credentials — NEVER commit
+.env
+.env.*
+*.env
+*token*
+*secret*
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+*_rsa
+credentials*.json
+service-account*.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Build artifacts
+srnet
+*.o
+__pycache__/
+*.pyc
+
+# Runtime outputs
+*.log
+!/soak_24h_compressed/stats.log
+/tmp/

@@ -1,0 +1,27 @@
+{
+ "ticks": 864000,
+ "post_warmup": 863920,
+ "states_post": {
+  "LEARNING": 79,
+  "HOMEOSTASIS": 842617,
+  "DOUBT": 9934,
+  "REFLEX": 11370
+ },
+ "reflex_post_pct": 1.32,
+ "r1_7_pct": [
+  6.82,
+  5.84,
+  5.67,
+  0.68,
+  0.42,
+  0.5,
+  0.18
+ ],
+ "episodes_total": 8828,
+ "debounce": {
+  "2": 1465,
+  "5": 48,
+  "10": 1
+ },
+ "note": "864000 ticks via plug_macos ~300Hz in 48min = tick-equivalent 24h@10Hz; excludes sleep/wake & calendar drift"
+}

@@ -1,0 +1,31 @@
+# SRNet v1.0 — Docker sidecar example
+#
+#   docker compose -f examples/docker-compose.yml up --build
+#
+# The srnet service replays the bundled demo stream (calm -> perturb ->
+# recover) through the frozen binary and prints state transitions.
+# Plug the host plugs (plug_macos.py / plug_linux.py) or any FDE source
+# into `srnet run --in ...` for live telemetry instead of the demo file.
+
+services:
+  srnet:
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
+    image: srnet:v1.0.0
+    # Replays the bundled demo stream through EDGE mode
+    command: ["run", "--mode", "edge",
+              "--in", "file:///data/demo.csv",
+              "--out", "stdout://"]
+    # For live host telemetry instead, mount a plug and use stdin://:
+    #   command: ["run","--mode","server","--in","stdin://","--out","stdout://"]
+    #   stdin_open: true
+    restart: "no"
+
+  # Optional Prometheus/Grafana stack — uncomment and point the exporter
+  # at the srnet JSONL stream:
+  # prometheus:
+  #   image: prom/prometheus:v2.55.1
+  #   volumes:
+  #     - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #   ports: ["9090:9090"]

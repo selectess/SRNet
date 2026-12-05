@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use SRNet in your research or infrastructure, please cite it as below."
+title: "Before Rules, Before Training: Adaptive Instinct for Systems and Infrastructure — SRNet v1.0: A Sub-Reflexive Model"
+version: "1.0.0"
+date-released: "2026-12-03"
+license: "Apache-2.0"
+authors:
+  - family-names: "Wahbi"
+    given-names: "Mehdi"
+    orcid: "https://orcid.org/0009-0007-0110-9437"
+    affiliation: "Independent"
+repository-code: "https://github.com/selectess/SRNet"
+keywords:
+  - "SRNet"
+  - "Sub-Reflexive Model"
+  - "Adaptive Instinct"
+  - "Doubt Loop"
+  - "Systems and Infrastructure"
+  - "Zero-Dependency C++17"
