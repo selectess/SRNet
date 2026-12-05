@@ -16,6 +16,9 @@
 </p>
 <p align="center"><sub>▶ <a href="https://selectess.github.io/SRNet/"><strong>Watch the 1:50 film</strong></a> — cinematic overview with voice-over &amp; sound design · or keep scrolling for the technical proof</sub></p>
 
+<p align="center"><img src="docs/assets/live_demo.gif" alt="SRNet live demo — LEARNING → HOMEOSTASIS → DOUBT → REFLEX on real macOS telemetry" width="760"></p>
+<p align="center"><sub><code>bash examples/live_demo.sh</code> — real host flux, controlled perturbation, detection ≈3 ticks</sub></p>
+
 <p align="center">
   <img src="docs/fig_architecture.png" alt="SRNet v1.0 architecture — STPMC node, SO(4) connectome, EDGE/SERVER modes" width="900">
 </p>

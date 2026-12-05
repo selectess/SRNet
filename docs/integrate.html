@@ -35,6 +35,12 @@
 bash verify.sh
 bash examples/live_demo.sh   <span class="c"># real stream + controlled perturbation → DOUBT → REFLEX → HOMEOSTASIS</span></pre>
 
+  <figure>
+    <div class="fig-title">Real run — <code>live_demo.sh</code> on macOS telemetry</div>
+    <img src="assets/live_demo.gif" alt="Terminal capture of live_demo.sh showing LEARNING to HOMEOSTASIS to DOUBT to REFLEX transitions">
+    <figcaption>350 ticks @10 Hz · controlled perturbation at t≈12 s · detection latency ≈3 ticks.</figcaption>
+  </figure>
+
   <h2 style="margin-top:48px;">Live pipelines</h2>
 <pre><span class="c"># Linux EDGE sentinel → REFLEX-only webhook alerts</span>
 python3 plug_linux.py --mode edge --hz 10 \
