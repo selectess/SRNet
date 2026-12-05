@@ -8,7 +8,7 @@
 [![Standard: C++17](https://img.shields.io/badge/Standard-C%2B%2B17-informational.svg)]()
 [![Verify](https://img.shields.io/badge/verify.sh-PASS-brightgreen.svg)]()
 [![Paper: CC-BY-4.0](https://img.shields.io/badge/Monograph-CC--BY--4.0-lightgrey.svg)](docs/SRNet_Before_Rules_Before_Training_v1.0.pdf)
-[![Archive: Zenodo](https://img.shields.io/badge/Zenodo-deposit-00639b.svg)]()
+[![DOI: 10.5281/zenodo.24866964](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24866964-00639b.svg)](https://doi.org/10.5281/zenodo.24866964)
 [![Site](https://img.shields.io/badge/site-live-brightgreen.svg)](https://selectess.github.io/SRNet/)
 
 <p align="center">
@@ -109,6 +109,7 @@ Code: **Apache-2.0** (`LICENSE`) · Monograph: **CC-BY-4.0** · Cite via [`CITAT
   version = {1.0.0},
   license = {Apache-2.0},
   url     = {https://github.com/selectess/SRNet},
-  note    = {Monograph CC-BY-4.0 · ORCID 0009-0007-0110-9437 · Zenodo DOI pending}
+  doi     = {10.5281/zenodo.24866964},
+  note    = {Monograph CC-BY-4.0 · ORCID 0009-0007-0110-9437}
 }
 ```

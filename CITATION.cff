@@ -10,6 +10,8 @@ authors:
     orcid: "https://orcid.org/0009-0007-0110-9437"
     affiliation: "Independent"
 repository-code: "https://github.com/selectess/SRNet"
+doi: "10.5281/zenodo.24866964"
+url: "https://doi.org/10.5281/zenodo.24866964"
 keywords:
   - "SRNet"
   - "Sub-Reflexive Model"
