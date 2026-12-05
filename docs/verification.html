@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification — SRNet v1.0 | Reproducible Evidence</title>
+<meta name="description" content="Every SRNet v1.0 claim is reproducible: verify.sh PASS on Linux+macOS, NAB 47/49 (95.9%), dual macOS soak campaigns, frozen SHA-256 artifacts.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="index.html">SR<em>Net</em> <span style="font-weight:400;color:var(--mute);font-size:13px;">v1.0</span></a>
+  <div class="nav-links">
+    <a href="principles.html">Principles</a>
+    <a href="verification.html" class="active">Verification</a>
+    <a href="integrate.html">Integrate</a>
+    <a href="research.html">Research</a>
+    <a href="contact.html">Contact</a>
+    <a href="https://github.com/selectess/SRNet" style="color:var(--primary-deep);font-weight:600;">GitHub ↗</a>
+  </div>
+</div></nav>
+
+<section><div class="wrap">
+  <div class="kicker">Evidence</div>
+  <h1>Reproducible or it didn't happen</h1>
+  <p class="lede">One command rebuilds the engine, runs the invariant suite, benchmarks both modes and exercises POSIX ports — on Linux <em>and</em> macOS, bit-comparable.</p>
+
+  <pre><span class="c"># clone → verify → live demo, all in &lt; 60 s</span>
+git clone https://github.com/selectess/SRNet && cd SRNet
+bash verify.sh</pre>
+
+  <h2 style="margin-top:48px;">Mirror qualification — identical frozen source</h2>
+  <p><code>srnet.cpp</code> SHA-256 <code>e00363ee…</code> · <code>stpmc_core.hpp</code> <code>f46a0998…</code> on both platforms.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Check</th><th>Linux (g++ -O3)</th><th>macOS (clang++ -O3)</th></tr></thead>
+      <tbody>
+        <tr><td>Build <code>-Wall -Wextra -Werror</code> + sanitizers</td><td class="num">PASS · ASan + UBSan</td><td class="num">PASS · UBSan</td></tr>
+        <tr><td><code>EDGE</code> (264.45 KB) verify</td><td class="num">109,204 t/s · FPR99k 3.17% · CorrRec 21</td><td class="num">28,804 t/s · FPR99k 3.96% · CorrRec 21</td></tr>
+        <tr><td><code>EDGE</code> live replay <code>mac_clean2.csv</code></td><td class="num">—</td><td class="num">1.20% REFLEX · 0 divergent ticks</td></tr>
+        <tr><td><code>SERVER</code> (822.54 KB) verify</td><td class="num">36,607 t/s · WN_FPR 0.00% · CorrRec 20</td><td class="num">10,623 t/s · WN_FPR 0.00% · CorrRec 20</td></tr>
+        <tr><td><code>SERVER</code> live 3,000 ticks @10 Hz</td><td class="num">—</td><td class="num">REFLEX 1.40% · RSS ~1.2 MB · CPU ~0.2%</td></tr>
+        <tr><td>POSIX <code>unix:// → jsonl://</code> + <code>SIGSTOP/SIGCONT</code></td><td class="num">PASS (edge &amp; server)</td><td class="num">PASS (edge &amp; server)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 style="margin-top:56px;">Endurance — two independent soaks</h2>
+  <div class="fig-grid">
+    <figure>
+      <div class="fig-title">S1 · ≈14 h real-time macOS soak @ 10 Hz</div>
+      <img src="figs/fig_macos_soak_states.png" alt="State distribution real-time soak">
+      <figcaption>~485k ticks · HOMEOSTASIS-dominant · REFLEX 1.38% · 3 episodes @<code>--debounce 10</code> · RSS stable 852–880 KB · detection latency ≈3 ticks (0.3 s).</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">S2 · 864,000-tick compressed soak (~300 Hz)</div>
+      <img src="figs/fig_macos_soak_rss_cpu.png" alt="RSS and CPU over 864k tick soak">
+      <figcaption>863,920 post-warmup ticks · HOMEOSTASIS 97.53% · DOUBT 1.15% · REFLEX 1.32% · debounce ladder 8,828 → 1 episode · RSS 1,088–1,752 KB (final 1,112 KB) · CPU 9.2%.</figcaption>
+    </figure>
+  </div>
+
+  <h2 style="margin-top:56px;">External validation — NAB benchmark</h2>
+  <p><code>benchmarks/nab_eval.py</code> replays the public Numenta Anomaly Benchmark (<code>realKnownCause</code> + <code>realAWSCloudwatch</code>) through the frozen <code>e00363ee</code> engine — no training, no labels, no tuning.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Anomaly windows detected</td><td class="num ok">47 / 49 = 95.9%</td></tr>
+        <tr><td>Median detection delay</td><td class="num">31 ticks</td></tr>
+        <tr><td>False-positive rate</td><td class="num">4.7%</td></tr>
+        <tr><td>Training required</td><td class="num">none — online self-model only</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure>
+    <div class="fig-title">NAB windows — SRNet reflex episodes vs ground-truth anomaly labels</div>
+    <img src="figs/fig_nab_windows.png" alt="NAB evaluation windows">
+    <figcaption>Distinct from historical engine studies: this run uses the released v1.0.0 binary only.</figcaption>
+  </figure>
+
+  <h2 style="margin-top:56px;">Frozen artifact registry</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>File</th><th>SHA-256 prefix</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>srnet.cpp</code></td><td class="num">e00363ee3428</td><td>EDGE + SERVER connectomes, POSIX ports, Box-Muller</td></tr>
+        <tr><td><code>stpmc_core.hpp</code></td><td class="num">f46a09989c90</td><td>Immutable STPMC core (lines 1–1971 of 068902f7)</td></tr>
+        <tr><td><code>plug_linux.py</code></td><td class="num">08806bcd6bff</td><td>/proc instantaneous FDE derivatives</td></tr>
+        <tr><td><code>plug_macos.py</code></td><td class="num">03bc0f9ac08a</td><td>Mach/VM 9-channel telemetry</td></tr>
+        <tr><td><code>plug_action.py</code></td><td class="num">07782857e96b</td><td>REFLEX-only alerts, --debounce 10, --all-transitions</td></tr>
+        <tr><td><code>verify.sh</code></td><td class="num">9f04ddf2124a</td><td>Full self-verification suite</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div>
+      <div class="brand" style="margin-bottom:8px;">SR<em>Net</em> v1.0</div>
+      <p style="font-size:13.5px;margin:0;">Mehdi Wahbi · Independent · Casablanca, Morocco</p>
+    </div>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="principles.html">Principles</a>
+      <a href="integrate.html">Integrate</a>
+      <a href="research.html">Research</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </div>
+  <p class="copyright">Code Apache-2.0 · Monograph CC-BY-4.0 · <a href="https://github.com/selectess/SRNet">github.com/selectess/SRNet</a></p>
+</div></footer>
+
+</body>
+</html>

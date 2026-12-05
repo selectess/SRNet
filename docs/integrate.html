@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrate — SRNet v1.0 | Examples &amp; Deployment</title>
+<meta name="description" content="SRNet integration templates: live demo, Docker/K8s sidecar, Prometheus exporter, webhook alerting — all tested on real macOS hardware.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="index.html">SR<em>Net</em> <span style="font-weight:400;color:var(--mute);font-size:13px;">v1.0</span></a>
+  <div class="nav-links">
+    <a href="principles.html">Principles</a>
+    <a href="verification.html">Verification</a>
+    <a href="integrate.html" class="active">Integrate</a>
+    <a href="research.html">Research</a>
+    <a href="contact.html">Contact</a>
+    <a href="https://github.com/selectess/SRNet" style="color:var(--primary-deep);font-weight:600;">GitHub ↗</a>
+  </div>
+</div></nav>
+
+<section><div class="wrap">
+  <div class="kicker">Integration</div>
+  <h1>Plug it in. Watch it sense.</h1>
+  <p class="lede">Everything under <code>examples/</code> was executed on real hardware before release — copy, paste, observe.</p>
+
+  <h2>30-second quickstart</h2>
+<pre>git clone https://github.com/selectess/SRNet && cd SRNet
+bash verify.sh
+bash examples/live_demo.sh   <span class="c"># real stream + controlled perturbation → DOUBT → REFLEX → HOMEOSTASIS</span></pre>
+
+  <h2 style="margin-top:48px;">Live pipelines</h2>
+<pre><span class="c"># Linux EDGE sentinel → REFLEX-only webhook alerts</span>
+python3 plug_linux.py --mode edge --hz 10 \
+  | ./srnet run --mode edge --on-change --debounce 10 \
+  | python3 plug_action.py --webhook https://your-endpoint.example/alert
+
+<span class="c"># macOS SERVER sentinel via native POSIX Unix socket</span>
+./srnet run --mode server --in unix:///tmp/srnet.sock \
+  --out jsonl:///tmp/srnet.jsonl --on-change --debounce 10 &amp;
+python3 plug_macos.py --mode server --hz 10 --out unix:///tmp/srnet.sock</pre>
+
+  <h2 style="margin-top:48px;">Integration templates — tested</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Template</th><th>What it does</th><th>Verified</th></tr></thead>
+      <tbody>
+        <tr><td><code>examples/live_demo.sh</code></td><td>One-command live demo: real local stream, controlled perturbation, full state cycle with detection latency.</td><td class="num ok">PASS — 400 ticks, ≈3-tick latency</td></tr>
+        <tr><td><code>examples/Dockerfile</code> + <code>docker-compose.yml</code></td><td>Multi-stage image (&lt;10 MB) for sidecar / Kubernetes deployment.</td><td class="num">template — build on any Docker host</td></tr>
+        <tr><td><code>examples/plug_prometheus.py</code></td><td>Exposes <code>/metrics</code>: <code>srnet_state</code>, <code>srnet_ticks_total</code>, <code>srnet_reflex_episodes_total</code>, <code>srnet_r1_7{domain}</code>.</td><td class="num ok">PASS — live /metrics output</td></tr>
+        <tr><td><code>examples/webhook_alert.sh</code></td><td>Bridges REFLEX-only episodes to any HTTP webhook (Slack / Discord / PagerDuty / SIEM) + syslog, deduplicated.</td><td class="num ok">PASS — 6 deduped alerts</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 style="margin-top:48px;">Platform matrix</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tier</th><th>Scope</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ok">Verified on real hardware</span></td><td>Linux <code>/proc</code> sentinel · macOS Mach telemetry · NAB AWS/CloudWatch corpus · NaN/Inf self-healing · slow-poisoning resistance · 10 Hz live + 300 Hz soak</td></tr>
+        <tr><td>Integration templates ready</td><td>Docker / K8s sidecar · Prometheus / Grafana exporter · SIEM / webhook alerting · ARM &amp; edge C++17 (no deps)</td></tr>
+        <tr><td><span class="warn">Explicit v1.0 boundaries</span></td><td>Passive rootkit &lt;0.3σ = 0.0% · Windows via WSL2 only · non-semantic layer — complements, never replaces, EDR/SIEM</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 style="margin-top:48px;">Custom plug in 20 lines</h2>
+  <p>Any telemetry source connects without touching C++: emit comma-separated instantaneous derivative fluxes (FDE rule) to <code>stdout</code> or a POSIX <code>unix://</code> socket. Each JSON line carries a stable contract — <code>mode, t, state, r1_7, r1_cnt, doubt, ens, cond</code> — ready for SIEMs, Prometheus, eBPF controllers or agent watchdogs.</p>
+  <p><a href="https://github.com/selectess/SRNet/tree/master/examples">Browse examples/ on GitHub →</a></p>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div>
+      <div class="brand" style="margin-bottom:8px;">SR<em>Net</em> v1.0</div>
+      <p style="font-size:13.5px;margin:0;">Mehdi Wahbi · Independent · Casablanca, Morocco</p>
+    </div>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="principles.html">Principles</a>
+      <a href="verification.html">Verification</a>
+      <a href="research.html">Research</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </div>
+  <p class="copyright">Code Apache-2.0 · Monograph CC-BY-4.0 · <a href="https://github.com/selectess/SRNet">github.com/selectess/SRNet</a></p>
+</div></footer>
+
+</body>
+</html>

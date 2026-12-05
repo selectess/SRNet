@@ -1,0 +1,25 @@
+{
+  "title": "SRNet v1.0.0 — Before Rules, Before Training: Adaptive Instinct for Systems and Infrastructure",
+  "upload_type": "software",
+  "publication_type": "technicalnote",
+  "description": "SRNet v1.0.0: a sub-reflexive, zero-dependency C++17 anomaly sentinel (EDGE 264.45 KB / SERVER 822.54 KB static RAM, zero GPU, zero training). Frozen artifacts pinned by SHA-256 (srnet.cpp e00363ee, stpmc_core.hpp f46a0998). Verified: verify.sh PASS on Linux+macOS, 864k-tick macOS soak (REFLEX 1.32%, 1 episode @debounce 10), NAB benchmark 47/49 windows (95.9%). Code licensed Apache-2.0; monograph CC-BY-4.0.",
+  "creators": [
+    {
+      "name": "Wahbi, Mehdi",
+      "orcid": "0009-0007-0110-9437",
+      "affiliation": "Independent, Casablanca, Morocco"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "keywords": ["SRNet", "sub-reflexive", "anomaly-detection", "zero-dependency", "C++17", "streaming", "systems-programming", "observability", "cybersecurity", "SRE"],
+  "language": "eng",
+  "version": "1.0.0",
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "identifier": "https://selectess.github.io/SRNet/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}

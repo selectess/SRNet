@@ -12,6 +12,11 @@
 [![Site](https://img.shields.io/badge/site-live-brightgreen.svg)](https://selectess.github.io/SRNet/)
 
 <p align="center">
+  <a href="https://selectess.github.io/SRNet/"><img src="docs/assets/poster.jpg" alt="SRNet v1.0 — watch the 1:50 film with sound" width="900"></a>
+</p>
+<p align="center"><sub>▶ <a href="https://selectess.github.io/SRNet/"><strong>Watch the 1:50 film</strong></a> — cinematic overview with voice-over &amp; sound design · or keep scrolling for the technical proof</sub></p>
+
+<p align="center">
   <img src="docs/fig_architecture.png" alt="SRNet v1.0 architecture — STPMC node, SO(4) connectome, EDGE/SERVER modes" width="900">
 </p>
 
@@ -83,9 +88,24 @@ Identical source (`srnet.cpp` SHA-256 `e00363ee`, `stpmc_core.hpp` SHA-256 `f46a
 ## Documentation
 
 * **Monograph (CC-BY-4.0)**: [`docs/SRNet_Before_Rules_Before_Training_v1.0.pdf`](docs/SRNet_Before_Rules_Before_Training_v1.0.pdf) — 40 pages, full theory + all benchmarks
-* **GitHub Pages**: [`docs/index.html`](docs/index.html)
+* **Project site**: <https://selectess.github.io/SRNet/> — film, principles, verification, integration, research, contact
 * **SHA-256 registry**: see `docs/` and the monograph artifact table — every frozen file is bit-pinned
 
 ## License
 
 Code: **Apache-2.0** (`LICENSE`) · Monograph: **CC-BY-4.0** · Cite via [`CITATION.cff`](CITATION.cff)
+
+## Cite
+
+```bibtex
+@software{srnet_v1_0,
+  author  = {Wahbi, Mehdi},
+  title   = {SRNet v1.0 — Before Rules, Before Training:
+             Adaptive Instinct for Systems and Infrastructure},
+  year    = {2026},
+  version = {1.0.0},
+  license = {Apache-2.0},
+  url     = {https://github.com/selectess/SRNet},
+  note    = {Monograph CC-BY-4.0 · ORCID 0009-0007-0110-9437 · Zenodo DOI pending}
+}
+```

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — SRNet v1.0</title>
+<meta name="description" content="Contact the SRNet author — integration questions, collaborations, deployments, research.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="index.html">SR<em>Net</em> <span style="font-weight:400;color:var(--mute);font-size:13px;">v1.0</span></a>
+  <div class="nav-links">
+    <a href="principles.html">Principles</a>
+    <a href="verification.html">Verification</a>
+    <a href="integrate.html">Integrate</a>
+    <a href="research.html">Research</a>
+    <a href="contact.html" class="active">Contact</a>
+    <a href="https://github.com/selectess/SRNet" style="color:var(--primary-deep);font-weight:600;">GitHub ↗</a>
+  </div>
+</div></nav>
+
+<section><div class="wrap" style="max-width:760px;">
+  <div class="kicker">Contact</div>
+  <h1>Talk to the author</h1>
+  <p class="lede">Integration questions, deployment scoping, research collaboration, press — this form delivers straight to the author's mailbox. No tracking, no newsletter, no middlemen.</p>
+
+  <form class="contact" action="FORMSPREE_ENDPOINT" method="POST">
+    <div>
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" required autocomplete="name">
+    </div>
+    <div>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required autocomplete="email">
+    </div>
+    <div>
+      <label for="org">Organization <span style="text-transform:none;">(optional)</span></label>
+      <input id="org" name="organization" type="text" autocomplete="organization">
+    </div>
+    <div>
+      <label for="topic">Topic</label>
+      <select id="topic" name="topic">
+        <option>Integration / deployment question</option>
+        <option>Research collaboration</option>
+        <option>Bug report / technical issue</option>
+        <option>Media / press</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div>
+      <label for="message">Message</label>
+      <textarea id="message" name="message" rows="6" required></textarea>
+    </div>
+    <div class="honeypot" aria-hidden="true">
+      <label>Leave empty <input name="_gotcha" type="text" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <div>
+      <button class="btn primary" type="submit">Send message</button>
+    </div>
+    <p class="form-note">Delivered via a form relay to the author's mailbox — your address is never published. Prefer email? <a href="https://github.com/selectess/SRNet">Open an issue on GitHub</a> for public technical questions.</p>
+  </form>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div>
+      <div class="brand" style="margin-bottom:8px;">SR<em>Net</em> v1.0</div>
+      <p style="font-size:13.5px;margin:0;">Mehdi Wahbi · Independent · Casablanca, Morocco · <a href="https://orcid.org/0009-0007-0110-9437">ORCID</a></p>
+    </div>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="principles.html">Principles</a>
+      <a href="verification.html">Verification</a>
+      <a href="integrate.html">Integrate</a>
+      <a href="research.html">Research</a>
+    </div>
+  </div>
+  <p class="copyright">Code Apache-2.0 · Monograph CC-BY-4.0 · <a href="https://github.com/selectess/SRNet">github.com/selectess/SRNet</a></p>
+</div></footer>
+
+</body>
+</html>

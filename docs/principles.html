@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Principles — SRNet v1.0 Doctrine | Before Rules, Before Training</title>
+<meta name="description" content="SRNet doctrine: sub-reflexive self-model, DOUBT vs REFLEX states, Doubt Loop plasticity attenuation, SO(4) connectome, and four honest boundaries.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="index.html">SR<em>Net</em> <span style="font-weight:400;color:var(--mute);font-size:13px;">v1.0</span></a>
+  <div class="nav-links">
+    <a href="principles.html" class="active">Principles</a>
+    <a href="verification.html">Verification</a>
+    <a href="integrate.html">Integrate</a>
+    <a href="research.html">Research</a>
+    <a href="contact.html">Contact</a>
+    <a href="https://github.com/selectess/SRNet" style="color:var(--primary-deep);font-weight:600;">GitHub ↗</a>
+  </div>
+</div></nav>
+
+<section><div class="wrap" style="max-width:860px;">
+  <div class="kicker">Doctrine</div>
+  <h1>Why sub-reflexive?</h1>
+  <p class="lede">Every layer of modern defense — rules, signatures, statistical detectors, trained models — reacts <em>post-semantically</em>: something must first be named before it can be stopped. SRNet is designed to operate strictly below that threshold.</p>
+
+  <h2>The organism analogy, made literal</h2>
+  <p>Cortical receptors fire a microsecond shiver before the brain decides whether the stimulus is cold water or ice. SRNet implements the same ordering for machines: each node is a live self-model of local equilibrium — temperature, pressure, heart-rate of a host — that registers physical rupture in sub-millisecond latency without knowing what the rupture <em>is</em>.</p>
+
+  <h2>Two states, one doctrine</h2>
+  <div class="grid-2">
+    <div class="card" style="border-top:3px solid var(--doubt);">
+      <span class="tag" style="color:var(--doubt);">Observational</span>
+      <h3><span class="chip doubt">DOUBT</span></h3>
+      <p>Logged in telemetry when local tension exceeds 0.20. The node damps its own plasticity — surprise makes it <em>less</em> trainable, not more. An adversary cannot slowly re-educate the model because the model itself refuses to learn under anomaly.</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--reflex);">
+      <span class="tag" style="color:var(--reflex);">Actionable</span>
+      <h3><span class="chip reflex">REFLEX</span></h3>
+      <p>Strict 2-of-3 domain majority in SERVER mode. The <em>only</em> default signal wired to webhooks and automated actuators — deterministic, deduplicated via <code>--debounce 10</code>, firing in under 50 µs per tick.</p>
+    </div>
+  </div>
+
+  <h2 style="margin-top:48px;">The pipeline, in one breath</h2>
+  <p>Instantaneous OS derivatives (never cumulative counters) feed a causal RLS predictor wrapped in a TOR/SAR tree and a bistable SNN, expressed through an SO(4) connectome — all inside a closed core of ~2,000 lines of C++17 with zero heap allocation in steady state. The Doubt Loop sits at the plasticity gate: high surprise attenuates learning rate, which is precisely what makes slow poisoning attacks fail.</p>
+  <figure>
+    <div class="fig-title">Forward prediction paired with plasticity-attenuating Doubt Loop and SO(4) connectome</div>
+    <img src="figs/fig_symplectic_phase.png" alt="Symplectic phase portrait of STPMC node dynamics">
+    <figcaption>Closed core <code>stpmc_core.hpp</code> (SHA <code>f46a0998</code>) + <code>srnet.cpp</code> (<code>e00363ee</code>): L1 invariant drift 2.2e-16, exact antisymmetry Ω = 0.</figcaption>
+  </figure>
+
+  <h2 style="margin-top:48px;">Four Honest Boundaries</h2>
+  <p class="lede" style="font-size:16px;">Published limits are part of the artifact. Each was measured, not assumed.</p>
+
+  <div class="boundary d1">
+    <h3>1 · Physical noise floor (&lt;0.3σ)</h3>
+    <p>A strictly passive rootkit whose footprint stays below ambient host noise does not deform physical telemetry. Scenario #10 (<em>Passive Rootkit TRAP</em>) in <code>srnet bench</code> honestly scores <strong>0.0%</strong> on both EDGE and SERVER.</p>
+  </div>
+  <div class="boundary d2">
+    <h3>2 · Zero semantics by design</h3>
+    <p>SRNet reports <em>when</em> and <em>in which domain</em> equilibrium ruptured, never <em>which CVE or binary</em> caused it. Semantic attribution belongs to upper layers — SIEM, EDR, human analysts.</p>
+  </div>
+  <div class="boundary d3">
+    <h3>3 · Single-domain consensus trade-off</h3>
+    <p>Requiring ≥2 domains for SERVER REFLEX eliminates alert fatigue in production (1.40% live), while strictly single-domain anomalies remain observable in <code>r1_7[0..2]</code> and DOUBT.</p>
+  </div>
+  <div class="boundary d4">
+    <h3>4 · Tick-equivalent, not wall-clock, endurance</h3>
+    <p>The 864,000-tick macOS soak demonstrates endurance over the full production tick budget but compresses wall-clock time; calendar effects (host sleep/wake, diurnal load) were covered only partially by the ≈14 h real-time campaign, which ended in an unplanned host power loss. NAB evaluation uses a documented univariate →6-channel mapping and measures anomaly-<em>window</em> recall (95.9%), not per-tick classification.</p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div>
+      <div class="brand" style="margin-bottom:8px;">SR<em>Net</em> v1.0</div>
+      <p style="font-size:13.5px;margin:0;">Mehdi Wahbi · Independent · Casablanca, Morocco</p>
+    </div>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="verification.html">Verification</a>
+      <a href="integrate.html">Integrate</a>
+      <a href="research.html">Research</a>
+      <a href="contact.html">Contact</a>
+    </div>
+  </div>
+  <p class="copyright">Code Apache-2.0 · Monograph CC-BY-4.0 · <a href="https://github.com/selectess/SRNet">github.com/selectess/SRNet</a></p>
+</div></footer>
+
+</body>
+</html>
