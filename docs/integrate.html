@@ -61,6 +61,8 @@ python3 plug_macos.py --mode server --hz 10 --out unix:///tmp/srnet.sock</pre>
         <tr><td><code>examples/Dockerfile</code> + <code>docker-compose.yml</code></td><td>Multi-stage image (&lt;10 MB) for sidecar / Kubernetes deployment.</td><td class="num">template — build on any Docker host</td></tr>
         <tr><td><code>examples/plug_prometheus.py</code></td><td>Exposes <code>/metrics</code>: <code>srnet_state</code>, <code>srnet_ticks_total</code>, <code>srnet_reflex_episodes_total</code>, <code>srnet_r1_7{domain}</code>.</td><td class="num ok">PASS — live /metrics output</td></tr>
         <tr><td><code>examples/webhook_alert.sh</code></td><td>Bridges REFLEX-only episodes to any HTTP webhook (Slack / Discord / PagerDuty / SIEM) + syslog, deduplicated.</td><td class="num ok">PASS — 6 deduped alerts</td></tr>
+        <tr><td><code>examples/plug_generic.py</code></td><td>Universal adapter: any JSON-lines telemetry (APM, Prometheus textfile, custom app metrics) → SRNet tick stream via <code>--fields</code> mapping. Zero C++ changes per source.</td><td class="num ok">PASS — live JSONL → DOUBT/REFLEX</td></tr>
+        <tr><td><code>benchmarks/e2e_latency.py</code></td><td>End-to-end latency benchmark: anomaly onset → first DOUBT/REFLEX in ticks <em>and</em> wall-clock ms through the real binary at any <code>--hz</code>.</td><td class="num ok">PASS — mean REFLEX 2.1 ticks ≈ 0.21 s @10 Hz</td></tr>
       </tbody>
     </table>
   </div>
@@ -71,7 +73,7 @@ python3 plug_macos.py --mode server --hz 10 --out unix:///tmp/srnet.sock</pre>
       <thead><tr><th>Tier</th><th>Scope</th></tr></thead>
       <tbody>
         <tr><td><span class="ok">Verified on real hardware</span></td><td>Linux <code>/proc</code> sentinel · macOS Mach telemetry · NAB AWS/CloudWatch corpus · NaN/Inf self-healing · slow-poisoning resistance · 10 Hz live + 300 Hz soak</td></tr>
-        <tr><td>Integration templates ready</td><td>Docker / K8s sidecar · Prometheus / Grafana exporter · SIEM / webhook alerting · ARM &amp; edge C++17 (no deps)</td></tr>
+        <tr><td>Integration templates ready</td><td>Docker / K8s sidecar · Prometheus / Grafana exporter · SIEM / webhook alerting · generic JSON telemetry plug · ARM &amp; edge C++17 (no deps)</td></tr>
         <tr><td><span class="warn">Explicit v1.0 boundaries</span></td><td>Passive rootkit &lt;0.3σ = 0.0% · Windows via WSL2 only · non-semantic layer — complements, never replaces, EDR/SIEM</td></tr>
       </tbody>
     </table>

@@ -55,6 +55,7 @@ Live demo with a controlled perturbation: `bash examples/live_demo.sh`
 | **Integration Templates Ready** | Docker / K8s sidecar | `examples/Dockerfile` + `docker-compose.yml` (< 10 MB image) |
 | | Prometheus / Grafana | `examples/plug_prometheus.py` — `srnet_state`, `srnet_doubt`, `srnet_reflex_episodes_total`, `srnet_r1_7` |
 | | SIEM / Webhook / PagerDuty | `examples/webhook_alert.sh` + `plug_action.py --debounce 10` (REFLEX-only default) |
+| | Any JSON telemetry source | `examples/plug_generic.py` — JSON-lines → tick stream via `--fields` mapping, zero C++ per source |
 | | ARM / Edge C++17 | Single static binary, zero deps, O(1) memory |
 | **Explicit v1.0 Boundaries** | Passive rootkit < 0.3σ | Honestly scores `0.0%` — below the physical noise floor |
 | | Windows | Via WSL2 only (POSIX ports) |
@@ -79,6 +80,7 @@ Identical source (`srnet.cpp` SHA-256 `e00363ee`, `stpmc_core.hpp` SHA-256 `f46a
 * **Real-time soak**: ~485k ticks @10 Hz over ~14 h before host reboot (`REFLEX 1.38%`, `3` distinct episodes @`--debounce 10`, `RSS 852–880 KB`, `CPU ~0.17%`).
 * **Compressed soak**: **864,000 ticks** in 48 min via `plug_macos` (~300 Hz) — tick-equivalent of 24 h @10 Hz, *excluding* sleep/wake and calendar drift (`HOMEOSTASIS 97.5%`, `REFLEX 1.32%`, `1` episode @`--debounce 10`, `RSS 1,112 KB` final, zero `r1_7` saturation). Raw JSONL: `soak_24h_compressed/`.
 * **NAB public benchmark** (`benchmarks/nab_eval.py` + `nab_results.json`): **47/49 anomaly windows detected (95.9%)**, median detection delay 31 ticks, 4.7% tick-level FPR outside windows — onset tripwire role, not a point-wise classifier.
+* **E2E latency benchmark** (`benchmarks/e2e_latency.py`): anomaly onset → first `REFLEX` through the real binary at 10 Hz — mean **2.1 ticks ≈ 0.21 s wall-clock** across 9 attack scenarios (slow ransomware: `DOUBT` at 19 ticks ≈ 1.8 s).
 * **EDGE replay** `benchmarks/mac_clean2.csv`: `36/3,000 = 1.20%` `r1_sout`, bit-exact vs qualified kit.
 
 ## Operational Doctrine & Honest Boundaries
