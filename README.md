@@ -12,16 +12,16 @@
 [![Site](https://img.shields.io/badge/site-live-brightgreen.svg)](https://selectess.github.io/SRNet/)
 
 <p align="center">
-  <a href="https://selectess.github.io/SRNet/"><img src="docs/assets/poster.jpg" alt="SRNet v1.0 — watch the 1:50 film with sound" width="900"></a>
+  <img src="docs/fig_architecture.png" alt="SRNet v1.0 architecture — STPMC node, SO(4) connectome, EDGE/SERVER modes" width="900">
+</p>
+
+<p align="center">
+  <a href="https://selectess.github.io/SRNet/"><img src="docs/assets/poster.jpg" alt="SRNet v1.0 — watch the 1:50 film with sound" width="420"></a>
 </p>
 <p align="center"><sub>▶ <a href="https://selectess.github.io/SRNet/"><strong>Watch the 1:50 film</strong></a> — cinematic overview with voice-over &amp; sound design · or keep scrolling for the technical proof</sub></p>
 
 <p align="center"><img src="docs/assets/live_demo.gif" alt="SRNet live demo — LEARNING → HOMEOSTASIS → DOUBT → REFLEX on real macOS telemetry" width="760"></p>
 <p align="center"><sub><code>bash examples/live_demo.sh</code> — real host flux, controlled perturbation, detection ≈3 ticks</sub></p>
-
-<p align="center">
-  <img src="docs/fig_architecture.png" alt="SRNet v1.0 architecture — STPMC node, SO(4) connectome, EDGE/SERVER modes" width="900">
-</p>
 
 * **264.4 KB** fixed RAM (`EDGE`) · **822.5 KB** fixed RAM (`SERVER`) · **0** GPU · **0** backpropagation · **0** external dependencies
 * **109,204 ticks/s** on Linux (`g++ -O3`) · **28,804 ticks/s** on macOS (`clang++ -O3`)
