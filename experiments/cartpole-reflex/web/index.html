@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRNet × CartPole 3D</title>
+<meta name="claude:search" content="Démo 3D en direct de deux bâtons en équilibre sur des chariots (CartPole), côte à côte : un pilote seul et un pilote surveillé par un détecteur d'anomalies compilé en WebAssembly. On inverse le moteur, change la gravité ou pousse les chariots, et on voit en temps réel les états calme, doute et réflexe, une courbe de surprise et les compteurs de chutes. Scène orbitale avec ombres et lumières.">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#eef0f3;--mut:#a3a8b1;--glass:rgba(16,18,22,.78);--line:rgba(255,255,255,.12);--acc:#ff4f00;--ok:#2bd17e;--warn:#ffb020;--bad:#ff3b3b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b0d10;color:var(--ink);font:16px/1.4 Geist,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;pointer-events:none;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.panel{pointer-events:auto;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.top{display:flex;flex-direction:column;gap:8px}
+h1{margin:0;font-size:19px;line-height:1.1;font-weight:700}
+.sub{color:var(--mut);font-size:13px;margin-top:3px}
+.eng{font-size:11px;color:var(--mut);margin-top:4px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px}
+.sim{padding:2px 4px}.sim h2{margin:0 0 4px;font-size:12px;font-weight:500;color:var(--mut)}
+.lamp{display:flex;align-items:center;gap:7px;font-size:16px;font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;background:#777;box-shadow:0 0 10px currentColor;flex:none}
+.big{font-size:28px;font-weight:700;line-height:1;margin-top:4px}.big small{font-size:12px;color:var(--mut);font-weight:400;margin-left:5px}
+.bottom{display:flex;flex-direction:column;gap:8px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px}
+.ctl .wide{grid-column:1/-1}
+button{font:500 15px Geist,system-ui,sans-serif;min-height:48px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{background:rgba(255,255,255,.16)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.acc{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.cpanel[hidden]{display:none}
+.chead{font-size:13px;color:var(--mut);margin-bottom:4px}
+#curve{width:100%;height:84px;display:block}
+.cap{font-size:12px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}.cap i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+#banner{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.92);opacity:0;transition:opacity .3s,transform .3s;font-size:clamp(20px,6vw,40px);font-weight:700;color:#fff;text-shadow:0 4px 30px #000;pointer-events:none;text-align:center;width:90vw}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#proof{color:#2bd17e;font-weight:500}#proof.err{color:#ff3b3b}#hint{color:#ffb020;font-weight:500}
+button:disabled{opacity:.55}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut);padding:20px;text-align:center}
+@media(min-width:900px){
+  body{font-size:15px}
+  .top{flex-direction:row;justify-content:space-between;align-items:flex-start}
+  h1{font-size:28px}.sub{max-width:46ch}
+  .duo{min-width:420px;padding:12px 14px}.big{font-size:34px}.lamp{font-size:20px}
+  .bottom{flex-direction:row;justify-content:space-between;align-items:flex-end}
+  .ctl{grid-template-columns:repeat(4,auto);max-width:680px}.ctl .wide{grid-column:auto}
+  .cpanel{width:440px}#curve{height:110px}
+  #bCurve{display:none}
+}
+@media(prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">Chargement de la scène et de SRNet…</div>
+<canvas id="gl" aria-label="Scène 3D de deux chariots avec bâton"></canvas>
+<div class="hud">
+  <div class="top">
+    <div class="panel">
+      <h1>SRNet × CartPole</h1>
+      <div class="sub">Même pilote des deux côtés, départs différents et petites poussées au hasard. Seul le chariot de droite a le réflexe de SRNet, compilé tel quel.</div>
+      <div class="eng" id="proof">SRNet : chargement…</div>
+      <div class="eng" id="hint"></div>
+      <div class="eng" id="eng"></div>
+    </div>
+    <div class="panel duo">
+      <div class="sim"><h2>Pilote seul</h2><div class="lamp"><span class="dot" id="d0"></span><span id="s0">—</span></div><div class="big" id="f0">0<small>chutes</small></div></div>
+      <div class="sim"><h2>Avec SRNet</h2><div class="lamp"><span class="dot" id="d1"></span><span id="s1">—</span></div><div class="big" id="f1">0<small>chutes</small></div></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="panel cpanel" id="cpanel">
+      <div class="chead">Surprise de SRNet · <span id="tt">0 s</span> · réflexes <b id="fl">0</b></div>
+      <canvas id="curve" width="840" height="220"></canvas>
+      <div class="cap"><span><i style="background:#7fb2ff"></i>doute</span><span><i style="background:var(--bad)"></i>REFLEX</span><span><i style="background:var(--acc)"></i>commande inversée</span><span><i style="background:#fff"></i>physique cassée</span></div>
+    </div>
+    <div class="panel ctl">
+      <button id="bMotor" class="acc wide">Inverser le moteur</button>
+      <button id="bGrav">Gravité 9,8</button>
+      <button id="bPush">Pousser</button>
+      <button id="bView">Vue : les deux</button>
+      <button id="bCurve">Courbe</button>
+      <button id="bSpeed">Vitesse ×1</button>
+      <button id="bReset">Recommencer</button>
+    </div>
+  </div>
+</div>
+<div id="banner"></div>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="srnet_cartpole.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NAMES = ['Apprentissage', 'Calme', 'Doute', 'Réflexe'];
+const COL = [0x8a8f98, 0x2bd17e, 0xffb020, 0xff3b3b];
+const CSS = ['#8a8f98', '#2bd17e', '#ffb020', '#ff3b3b'];
+let M = null, speed = 1, motor = 1, hist = [], events = [], lastSign = 1, banTimer = 0;
+
+// ---------- 3D scene ----------
+const canvas = $('gl');
+const MOBILE = matchMedia('(max-width: 899px)').matches || matchMedia('(pointer: coarse)').matches;
+const R = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(MOBILE ? 1.5 : 2, devicePixelRatio)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x0b0d10); S.fog = new THREE.Fog(0x0b0d10, 14, 34);
+const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100); cam.position.set(0, 3.2, 9.5);
+const ctl = new THREE.OrbitControls(cam, canvas); ctl.target.set(0, 1.1, 0); ctl.enableDamping = true; ctl.dampingFactor = 0.06;
+ctl.minDistance = 4; ctl.maxDistance = 18; ctl.maxPolarAngle = Math.PI * 0.49; ctl.autoRotate = true; ctl.autoRotateSpeed = 0.25;
+canvas.addEventListener('pointerdown', () => ctl.autoRotate = false);
+ctl.enablePan = false; ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+S.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1410, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(5, 9, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 }); sun.shadow.bias = -0.0004; S.add(sun);
+const rim = new THREE.DirectionalLight(0xff8a4c, 0.6); rim.position.set(-6, 4, -6); S.add(rim);
+// floor: soft gradient disc + grid
+const fl = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.92, metalness: 0.05 }));
+fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; S.add(fl);
+const grid = new THREE.GridHelper(40, 80, 0x2a2f37, 0x1c2026); grid.position.y = 0.002; S.add(grid);
+const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.28 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: 0.4, roughness: 0.5 });
+const SCALE = 1.25; // world units per metre of track
+function makeRig(z, label) {
+  const g = new THREE.Group(); g.position.z = z; S.add(g);
+  for (const dz of [-0.22, 0.22]) { const r = new THREE.Mesh(new THREE.BoxGeometry(2.4 * 2 * SCALE + 0.6, 0.06, 0.06), metal); r.position.set(0, 0.32, dz); r.castShadow = r.receiveShadow = true; g.add(r); }
+  for (const x of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.6), dark); post.position.set(x * (2.4 * SCALE + 0.35), 0.17, 0); post.castShadow = true; g.add(post);
+    const stop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.6), new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0x550000, roughness: 0.4 })); stop.position.set(x * 2.4 * SCALE, 0.5, 0); g.add(stop);
+  }
+  const cart = new THREE.Group(); cart.position.y = 0.48; g.add(cart);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.24, 0.62), new THREE.MeshStandardMaterial({ color: 0xeceff3, metalness: 0.2, roughness: 0.35 }));
+  body.castShadow = body.receiveShadow = true; cart.add(body);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.64), new THREE.MeshStandardMaterial({ color: 0xff4f00, roughness: 0.4 })); stripe.position.y = 0.02; cart.add(stripe);
+  for (const x of [-0.24, 0.24]) for (const dz of [-0.22, 0.22]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 24), dark); w.rotation.x = Math.PI / 2; w.position.set(x, -0.12, dz); w.castShadow = true; cart.add(w);
+  }
+  const pivot = new THREE.Group(); pivot.position.y = 0.14; cart.add(pivot);
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), metal); pivot.add(hub);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, emissive: 0x000000, metalness: 0.3, roughness: 0.35 });
+  const L = 1.0 * SCALE * 1.6;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 20), poleMat); pole.position.y = L / 2; pole.castShadow = true; pivot.add(pole);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 16), poleMat); tip.position.y = L; tip.castShadow = true; pivot.add(tip);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 12, 48), new THREE.MeshBasicMaterial({ color: 0x8a8f98, transparent: true, opacity: 0.0 }));
+  halo.position.y = L; halo.rotation.x = Math.PI / 2; pivot.add(halo);
+  const glow = new THREE.PointLight(0xff3b3b, 0, 3); glow.position.y = L; pivot.add(glow);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 64), new THREE.MeshBasicMaterial({ color: 0x2bd17e, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; g.add(ring);
+  // floating label
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x2 = c.getContext('2d');
+  x2.font = '600 46px Geist, sans-serif'; x2.fillStyle = '#eef0f3'; x2.textAlign = 'center'; x2.fillText(label, 256, 62);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); spr.scale.set(2.6, 0.49, 1); spr.position.set(0, 3.25, 0); g.add(spr);
+  return { cart, pivot, poleMat, halo, glow, ring, flash: 0 };
+}
+const rigs = [makeRig(-1.6, 'Pilote seul'), makeRig(1.6, 'Pilote + réflexe SRNet')];
+let view = 0; // 0 both, 1 pilot alone, 2 with SRNet
+const VIEWS = ['Vue : les deux', 'Vue : pilote seul', 'Vue : avec SRNet'];
+function frame() {
+  const portrait = innerHeight > innerWidth, z = view === 0 ? 0 : view === 1 ? -1.6 : 1.6;
+  ctl.target.set(0, view === 0 ? 0.9 : 1.2, z);
+  if (view === 0) cam.position.set(0, portrait ? 10.5 : 3.6, portrait ? 9 : 9.5);
+  else cam.position.set(portrait ? 0.6 : 0, portrait ? 3.4 : 2.6, z + (portrait ? 8.6 : 6.2));
+  cam.fov = portrait ? 55 : 42; cam.updateProjectionMatrix();
+}
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; frame(); }
+addEventListener('resize', resize); resize();
+
+// ---------- SRNet engine ----------
+let engine = '';
+function fail(msg) { const p = $('proof'); p.textContent = 'Erreur : ' + msg; p.classList.add('err'); const l = $('load'); if (l) l.textContent = 'Erreur : ' + msg; }
+function boot(factory, label) { return factory().then(m => { M = m; engine = label; const l = $('load'); if (l) l.remove(); reset(); }); }
+function loadJS() { const s = document.createElement('script'); s.src = 'srnet_cartpole_js.js'; s.onerror = () => fail('le moteur SRNet ne se charge pas'); s.onload = () => boot(SRNetCartPoleJS, 'JavaScript (wasm2js)').catch(e => fail(String(e))); document.body.append(s); }
+if (typeof THREE === 'undefined') fail('la bibliothèque 3D ne se charge pas');
+try { if (typeof SRNetCartPole !== 'function') throw 0; boot(SRNetCartPole, 'WebAssembly').catch(loadJS); } catch (e) { loadJS(); }
+const ARM = 600, AUTO = 1000; let autoDone = false;
+function reset() {
+  for (let i = 0; i < 2; i++) { M._cp_set(i, 7, 1); M._cp_set(i, 6, 1); M._cp_set(i, 4, 6); M._cp_init(i, i, Math.floor(Math.random() * 1e6) + 1); }
+  motor = 1; autoDone = false; M._cp_set(0, 1, 1); M._cp_set(1, 1, 1); hist = []; events = []; lastSign = 1;
+  banner('SRNet apprend le calme…');
+}
+function both(k, v) { M._cp_set(0, k, v); M._cp_set(1, k, v); }
+function banner(t) { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(banTimer); banTimer = setTimeout(() => b.classList.remove('show'), 2200); }
+function mark(t) { events.push(hist.length); banner(t); }
+const falls = [0, 0];
+function step() {
+  for (let i = 0; i < 2; i++) { if (M._cp_tick(i)) rigs[i].flash = 1; }
+  const st = M._cp_get(1, 4), sg = M._cp_get(1, 5), d = Math.max(M._cp_get(1, 11), M._cp_get(1, 12));
+  hist.push([d, st === 3, sg < 0]); if (hist.length > 600) { hist.shift(); events = events.map(e => e - 1).filter(e => e >= 0); }
+  if (sg !== lastSign) { lastSign = sg; banner('REFLEX : commande inversée'); rigs[1].flash = 0.6; }
+}
+// ---------- loop ----------
+let acc = 0, prev = 0, clock = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = prev ? Math.min(0.1, (t - prev) / 1000) : 0; prev = t; clock += dt;
+  if (M) { acc += dt * 50 * speed; let n = 0; while (acc >= 1 && n < 400) { acc -= 1; step(); n++; } }
+  if (M) for (let i = 0; i < 2; i++) {
+    const r = rigs[i], x = M._cp_get(i, 0), th = M._cp_get(i, 2), st = M._cp_get(i, 4);
+    r.cart.position.x = x * SCALE; r.pivot.rotation.z = -th;
+    const c = new THREE.Color(COL[st]); r.poleMat.color.lerp(c, 0.15); r.poleMat.emissive.copy(r.poleMat.color).multiplyScalar(st >= 2 ? 0.35 : 0.08);
+    const pulse = st === 3 ? 0.5 + 0.5 * Math.sin(clock * 18) : st === 2 ? 0.5 + 0.5 * Math.sin(clock * 6) : 0;
+    r.halo.material.color.copy(c); r.halo.material.opacity = st >= 2 ? 0.35 + 0.6 * pulse : 0.0; r.halo.scale.setScalar(1 + 0.6 * pulse);
+    r.glow.color.copy(c); r.glow.intensity = st >= 2 ? 1.5 * pulse : 0;
+    r.ring.material.color.lerp(c, 0.1); r.ring.material.opacity = 0.25 + 0.5 * r.flash;
+    r.flash = Math.max(0, r.flash - dt * 1.5);
+    $('s' + i).textContent = NAMES[st]; $('d' + i).style.background = CSS[st]; $('d' + i).style.color = CSS[st];
+    $('f' + i).firstChild.nodeValue = M._cp_get(i, 7);
+  }
+  if (M) {
+    const tk = M._cp_get(1, 8), calls = M._cp_get(0, 17) + M._cp_get(1, 17);
+    $('proof').textContent = 'SRNet ' + engine + ' chargé · ' + calls.toLocaleString('fr-FR') + ' appels SRNet::step en direct';
+    const b = $('bMotor'); b.disabled = tk < ARM;
+    if (tk < ARM) { $('hint').textContent = 'SRNet apprend le calme : ' + Math.ceil((ARM - tk) / 50) + ' s'; b.textContent = 'Prêt dans ' + Math.ceil((ARM - tk) / 50) + ' s'; }
+    else if (!autoDone) { $('hint').textContent = 'Appuie sur Inverser le moteur, ou casse automatique dans ' + Math.max(0, Math.ceil((AUTO - tk) / 50)) + ' s'; if (b.textContent.startsWith('Prêt')) b.textContent = 'Inverser le moteur'; }
+    else $('hint').textContent = motor < 0 ? 'Moteur inversé : compare les chutes à gauche et à droite' : '';
+    if (!autoDone && tk >= AUTO && motor > 0) { autoDone = true; $('bMotor').onclick(); }
+    if (motor < 0) autoDone = true;
+    $('tt').textContent = Math.floor(M._cp_get(1, 8) * 0.02) + ' s'; $('fl').textContent = M._cp_get(1, 6); drawCurve(); }
+  ctl.update(); R.render(S, cam);
+}
+requestAnimationFrame(loop);
+const cv = $('curve'), cx = cv.getContext('2d');
+function drawCurve() {
+  const W = cv.width, H = cv.height, n = 600, bw = W / n; cx.clearRect(0, 0, W, H);
+  cx.strokeStyle = 'rgba(255,255,255,.08)'; cx.beginPath(); cx.moveTo(0, H * 0.8 - 0.2 * H * 2.6); cx.lineTo(W, H * 0.8 - 0.2 * H * 2.6); cx.stroke();
+  hist.forEach(([d, r, inv], i) => { if (r) { cx.fillStyle = 'rgba(255,59,59,.85)'; cx.fillRect(i * bw, 0, Math.ceil(bw), H * 0.16); } if (inv) { cx.fillStyle = '#ff4f00'; cx.fillRect(i * bw, H - 10, Math.ceil(bw), 10); } });
+  cx.strokeStyle = '#7fb2ff'; cx.lineWidth = 3; cx.beginPath();
+  hist.forEach(([d], i) => { const y = H * 0.8 - Math.min(1, d) * H * 0.62 * 1.0; i ? cx.lineTo(i * bw, y) : cx.moveTo(i * bw, y); }); cx.stroke();
+  cx.fillStyle = '#fff'; events.forEach(e => cx.fillRect(e * bw - 1, 0, 3, H));
+}
+// ---------- controls ----------
+const G = [9.8, 15, 3.7]; let gi = 0;
+$('bMotor').onclick = () => { motor = -motor; both(1, motor); $('bMotor').textContent = motor < 0 ? 'Remettre le moteur' : 'Inverser le moteur'; mark(motor < 0 ? 'Physique cassée : moteur inversé' : 'Moteur remis à l’endroit'); };
+$('bGrav').onclick = () => { gi = (gi + 1) % G.length; both(0, G[gi]); const t = String(G[gi]).replace('.', ','); $('bGrav').textContent = 'Gravité ' + t; mark('Gravité ' + t); };
+$('bPush').onclick = () => { const k = (Math.random() < 0.5 ? -1 : 1) * 40; both(2, k); banner('Poussée'); };
+$('bView').onclick = () => { view = (view + 1) % 3; $('bView').textContent = VIEWS[view]; ctl.autoRotate = false; frame(); };
+$('bCurve').onclick = () => { const p = $('cpanel'); p.hidden = !p.hidden; $('bCurve').textContent = p.hidden ? 'Courbe' : 'Masquer la courbe'; };
+$('bSpeed').onclick = () => { speed = speed === 1 ? 4 : 1; $('bSpeed').textContent = 'Vitesse ×' + speed; };
+$('bReset').onclick = () => { $('bMotor').textContent = 'Inverser le moteur'; gi = 0; $('bGrav').textContent = 'Gravité 9,8'; reset(); };
+if (MOBILE && innerWidth < 900) $('cpanel').hidden = true;
+}
+</script>
+</body>
+</html>
