@@ -89,9 +89,9 @@
   <p>A drone hovers with its pilot in wind that varies normally, and SRNet learns that regime. Then a gust front of 19 to 24 m/s arrives, beyond the roughly 17 m/s its motors can hold. The pilot alone fights to hold its position and is lost. With SRNet, the fixed reflex starts a controlled landing.</p>
 
   <div class="metric-strip" style="margin:28px 0;">
-    <div><div class="metric-val">11/100</div><div class="metric-desc">drones intact with SRNet (pilot alone: 0/100)</div></div>
-    <div><div class="metric-val doubt">29/100</div><div class="metric-desc">runs where SRNet sees the gust front</div></div>
-    <div><div class="metric-val">0.58 s</div><div class="metric-desc">median delay of that REFLEX</div></div>
+    <div><div class="metric-val">19/100</div><div class="metric-desc">drones intact with SRNet (pilot alone: 0/100)</div></div>
+    <div><div class="metric-val doubt">63/100</div><div class="metric-desc">runs where SRNet sees the gust front</div></div>
+    <div><div class="metric-val">0.60 s</div><div class="metric-desc">median delay of that REFLEX</div></div>
     <div><div class="metric-val">0/100</div><div class="metric-desc">false landings in 120 s of normal wind</div></div>
   </div>
 
@@ -101,22 +101,22 @@
       <div class="table-wrap"><table><tbody>
         <tr><td>Domain 0 · motors</td><td>thrust the pilot asks, thrust the rotors give, mean rotor speed</td></tr>
         <tr><td>Domain 1 · body motion</td><td>velocity x, y, z</td></tr>
-        <tr><td>Domain 2 · attitude</td><td>rotation rates about the 3 body axes</td></tr>
+        <tr><td>Domain 2 · attitude</td><td>thrust differences the motors apply: rotor 1 minus 3, rotor 2 minus 4, one diagonal pair minus the other (N)</td></tr>
       </tbody></table></div>
     </div>
     <div>
       <h3>Measured · 100 runs</h3>
       <div class="table-wrap"><table><tbody>
         <tr><td>False landings before the gust front</td><td class="num">0 / 100</td></tr>
-        <tr><td>Loss of control · pilot alone / with SRNet</td><td class="num">92 / 77</td></tr>
-        <tr><td>Left the 25 m zone · pilot alone / with SRNet</td><td class="num">6 / 9</td></tr>
-        <tr><td>Slow storm (3 m/s per second) seen</td><td class="num">8 / 100</td></tr>
+        <tr><td>Loss of control · pilot alone / with SRNet</td><td class="num">92 / 63</td></tr>
+        <tr><td>Left the 25 m zone · pilot alone / with SRNet</td><td class="num">6 / 10</td></tr>
+        <tr><td>Slow storm (3 m/s per second) seen</td><td class="num">18 / 100</td></tr>
       </tbody></table></div>
     </div>
   </div>
   <p style="font-size:14.5px;margin-top:22px;"><strong>Method.</strong> 3D rigid body, 1 kg, four motors of 4.5 N each with 40 ms lag, quadratic air drag, wind with a height profile and turbulence. Fixed cascaded PID pilot, tilt limit 55°. Physics at 500 steps/s, SRNet at 50 steps/s, SERVER mode. Normal wind of 0 to 7 m/s; SRNet learns for 30 s, the reflex is then armed; the gust front, reached in under 0.5 s, comes at 40 s; each run ends at 70 s. Both drones of a run get the same wind. Crash criterion fixed before the runs: tilt above 60° in flight, touchdown faster than 1.5 m/s vertically or 3 m/s horizontally or tilted more than 30°, or leaving a 25 m zone around the pad.</p>
   <div class="cta-row" style="margin-top:22px;"><a class="btn teal" href="lab/?lab=1">Run Experiment B in the lab →</a></div>
-  <div class="boundary d4"><h3>Limits</h3><p>SRNet absorbs slow change by design, so a storm that builds gradually is rarely seen. 18 of the 29 drones that start landing after the gust front are still lost or touch down too hard: a fixed landing from 2 m in 19 to 24 m/s of wind rarely survives. The landing is one fixed action; SRNet chooses nothing.</p></div>
+  <div class="boundary d4"><h3>Limits</h3><p>SRNet absorbs slow change by design, so a storm that builds gradually is rarely seen. 44 of the 63 drones that start landing after the gust front are still lost or touch down too hard: a fixed landing from 2 m in 19 to 24 m/s of wind rarely survives. The landing is one fixed action; SRNet chooses nothing.</p></div>
 </div></section>
 
 <section class="alt"><div class="wrap" style="max-width:860px;">

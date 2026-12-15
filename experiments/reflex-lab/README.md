@@ -13,7 +13,7 @@ Normal regime while SRNet learns for 30 s; the reflex is then armed and fires on
 | Experiment | Break | Safe action | Measured over 100 runs |
 |---|---|---|---|
 | A · CartPole (`cartpole/`) | motor reversed at 40 s | invert the command | 96/100 rescued; mean falls 120.8 pilot alone, 5.7 with SRNet; first REFLEX 0.26 s; 0/100 false flips in 120 s of calm |
-| B · drone (`drone/`) | gust front of 19 to 24 m/s at 40 s | controlled landing | 11/100 intact with SRNet, 0/100 pilot alone; gust front seen in 29/100, 0.58 s; 0/100 false landings in 120 s of normal wind |
+| B · drone (`drone/`) | gust front of 19 to 24 m/s at 40 s | controlled landing | 19/100 intact with SRNet, 0/100 pilot alone; gust front seen in 63/100, 0.60 s; 0/100 false landings in 120 s of normal wind |
 
 ## Reproduce
 
