@@ -2,6 +2,8 @@
 
 ### SRNet v1.0 — Sub-Reflexive Anomaly Defense
 
+SRNet tells you when a server or machine starts behaving abnormally, with no training, no GPU and 264 KB of RAM. Open source under the Apache-2.0 license.
+
 **264 KB static RAM · Zero GPU · Zero Training · Zero Dependencies — a sub-reflexive self-model that senses when a machine's physical normality breaks, before any rule, signature, or trained model can name it.**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
