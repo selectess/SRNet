@@ -124,7 +124,6 @@ body.wh #sw{display:flex}
     <button class="opt" id="oHome">About the experiments</button>
     <button class="opt" id="oSite">SRNet site</button>
     <button class="opt" id="oLab">Next: Experiment B · drone</button>
-    <button class="opt acc lab-wh" id="oSw">SRNet reflex: turn off</button>
     <button class="opt acc lab-dr" id="oGust">Gust front now</button>
     <button class="opt acc lab-cp" id="oMotor">Reverse motor</button>
     <button class="opt lab-cp" id="oGrav">Gravity: 9.8 m/s²</button>
@@ -183,31 +182,6 @@ body.wh #sw{display:flex}
       <ul><li>SRNet sees the gust front in 29 of 100 runs. It absorbs slow change by design, so a storm that builds at 3 m/s per second is seen in 8 of 100.</li><li>18 of the 29 drones that start landing after the gust front are still lost or touch down too hard: a fixed landing from 2 m in 19 to 24 m/s of wind rarely survives.</li><li>The landing is one fixed action. SRNet chooses nothing.</li><li>Results move by a few runs when the physics details change: SRNet's alerts are sensitive to them.</li><li>Drones, positions and heights are drawn to scale: 1 m = 1 unit.</li></ul>
     </div></div>
   
-  <div class="card lab-wh" tabindex="0" id="cW1"><div class="t">Vehicle · live</div><div class="v" id="wV">— km/h</div><div class="t" id="wV2">—</div>
-    <div class="more">Speed of the vehicle and the speed the driver sets. In the normal regime the driver changes the set speed every 8 s, between 52 and 64 km/h. If the reflex fires, the hub motors brake regeneratively at 3 m/s² down to 25 km/h and hold it: one fixed action that chooses nothing.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cW2"><div class="t">Road · live</div><div class="v" id="wR">smooth</div><div class="t" id="wR2">—</div>
-    <div class="more">The road is a fixed height map per wheel track, drawn for each run from its own seed. Smooth asphalt (ISO 8608 class A), then a rough section of 550 m starting 620 to 700 m from the start: over its first 150 m the roughness grows to between class B and C and pebbles grow from almost none to 1.5 per metre per track; after that, speed bumps (7 to 10 cm) every 70 to 130 m and potholes (4 to 10 cm deep) every 15 to 40 m. The vehicle meets each feature when its own physics brings it there.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cW3"><div class="t">This run · rough section</div><div class="v"><i id="wDmg">0</i> damage · <b id="wLift">0</b> lift-offs</div><div class="t" id="wAcc">seat 0.00 m/s² rms</div>
-    <div class="more">Counted only inside the rough section, with criteria fixed before any run. Damage event: a bump stop struck at more than 1 m/s, or a tyre pinched to its rim (deflection above 7.5 cm). Lift-off: a wheel off the road for more than 20 ms. Seat: vertical acceleration at the driver's seat, 0.5 m ahead of the centre of mass, unweighted.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cW4"><div class="t">Your runs · this session</div><div class="v" id="wTal">—</div><div class="t" id="wTal2">finish a run to compare</div>
-    <div class="more">Each run you finish here, with the switch on or off, measured in your browser. Roads differ from run to run, so compare many runs, or the 100-run table below.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cWTrace"><div class="t">Surprise · last 10 s</div><canvas id="wTrace" width="480" height="120"></canvas>
-    <div class="more">Cyan: tension of SRNet's synthesis node. Pink ticks: REFLEX. Violet: reflex fired (slowing). White line: the front wheel enters the rough section. Read from the real WebAssembly SRNet at every step.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cWIn"><div class="t">Input activity · drive · suspension · body</div><div class="v" id="wInV">—</div>
-    <div class="more">9 numbers per step, one physical domain per SERVER domain, all first-order: rates of stored or cumulative quantities, read the way SRNet's reference plugs read counters (the change over the 20 ms step divided by 20 ms).
-      <table><tr><td>Domain 0 · drive</td><td>hub motor power (kW), mean wheel rim speed, vehicle speed (m/s)</td></tr><tr><td>Domain 1 · suspension</td><td>suspension travel per second at each of the 3 corners (m/s)</td></tr><tr><td>Domain 2 · body</td><td>body travel per second: heave (m/s), pitch and roll (rad/s)</td></tr></table>
-      Before choosing these, three other first-order sets were tried on 40 roads (damper power, signed stroke velocity, signed body rates): none made SRNet's REFLEX hold 10 steps in the rough section either.</div></div>
-  <div class="card lab-wh" tabindex="0" id="cWSci"><div class="t">Measured · 100 runs</div><div class="v">reflex fired <b>0</b>/100</div>
-    <div class="more">
-      <table><tr><td>Reflex fired in the rough section</td><td>0 / 100</td></tr><tr><td>Reflex fired before the rough section</td><td>0 / 100</td></tr><tr><td>False reflex in 120 s of armed normal road</td><td>1 / 100</td></tr><tr><td>SRNet in REFLEX, normal road</td><td>0.7 % of steps</td></tr><tr><td>Longest REFLEX run in the rough section (40 roads)</td><td>5 steps (10 needed)</td></tr><tr><td>Damage events per run · SRNet on / off</td><td>9.1 / 9.1</td></tr><tr><td>Runs with damage · on / off</td><td>98 / 98</td></tr><tr><td>Bump stop strikes · rim strikes (all runs)</td><td>796 · 117</td></tr><tr><td>Wheel lift-offs per run</td><td>125</td></tr><tr><td>Seat acceleration, rough section</td><td>2.15 m/s² rms</td></tr><tr><td>Time through the section</td><td>34.4 s (median)</td></tr></table>
-      With the reflex unwired, SRNet keeps watching: the numbers are identical because it never fires.
-      <h4>Suspension, as built in cars today</h4>Each corner has a coil spring and a continuously variable damper (500 to 6000 N·s/m) whose valve follows its demand with a 12 ms lag, in line with production systems such as ZF's CDC, which sets the damping force of each wheel individually up to 100 times per second. The demand comes from a hybrid skyhook/groundhook comfort controller (70 % skyhook, 30 % groundhook), the usual semi-active control law. Bump and rebound stops at ±8 cm. Not modelled: camera road preview and fully active suspension.
-      <h4>Method</h4>Emulator: body with heave, pitch and roll (450 kg), three wheels (front 30 kg, rear 25 kg) with hub motors of 250 N·m, traction control, tyres as a rigid ring over the road with a radial spring (170 kN/m) that can lift off and a slip-based grip curve. Physics at 1000 steps/s, SRNet at 50 steps/s, unmodified, SERVER mode, WebAssembly; native C++ gives identical numbers. Run: normal road for 30 s of learning, reflex armed, the rough section arrives about 40 s in, the run ends when the rear wheels leave it. Each run has its own hashed seed; SRNet on and off drive the same 100 roads.
-      <h4>Why this safe action</h4>Slowing down is what a driver does on a broken road: the energy of every impact and the wheel hop both grow with speed. It needs no direction or choice, so SRNet only has to say when.
-      <h4>Limits</h4><ul><li>SRNet absorbs slow or growing noise by design; a road that gets rougher, even abruptly, stays inside what it treats as normal.</li><li>At the first speed bump SRNet goes to REFLEX for a few steps, then DOUBT, then adapts; later hits are absorbed.</li><li>The reflex rule (10 REFLEX in a row) is kept as for the other labs.</li></ul>
-      <h4>Sources</h4><ul><li>ZF, CDC continuous damping control: zf.com/products/en/cars/stories/cdc.html</li><li>Road profiles per ISO 8608 (waviness 2): link.springer.com/article/10.1007/s40534-017-0122-1</li></ul>
-    </div></div>
-  <div class="key lab-wh"><span style="--c:#4d8dff">drive</span><span style="--c:#5fe1ff">suspension</span><span style="--c:#9b6bff">body</span><span style="--c:#ff3d7f">alert</span></div>
 <div class="key lab-dr"><span style="--c:#4d8dff">motors</span><span style="--c:#5fe1ff">body</span><span style="--c:#9b6bff">attitude</span><span style="--c:#ff3d7f">alert</span></div>
 </aside>
 <div id="scrim"></div>
@@ -522,7 +496,7 @@ function wReset() {
   banner('SRNet is learning the normal road');
 }
 function setSwitch(on) { wOn = on; if (W) W._wh_set_srnet(on ? 1 : 0); const b = $('sw'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? 'ON' : 'OFF';
-  $('oSw').textContent = on ? 'SRNet reflex: turn off' : 'SRNet reflex: turn on'; wLabel.material.map = new THREE.CanvasTexture(textCanvas(on ? 'SRNET REFLEX ON' : 'SRNET REFLEX OFF', on ? '#d2c2ff' : '#8796c8')); wLabel.material.needsUpdate = true;
+  wLabel.material.map = new THREE.CanvasTexture(textCanvas(on ? 'SRNET REFLEX ON' : 'SRNET REFLEX OFF', on ? '#d2c2ff' : '#8796c8')); wLabel.material.needsUpdate = true;
   banner(on ? 'SRNet reflex wired: it can slow the vehicle' : 'SRNet reflex unwired: SRNet still watches'); }
 function wStep() {
   if (wDone) return;
@@ -552,7 +526,7 @@ $('oLab').onclick = () => setLab((lab + 1) % 2);
 $('oSite').onclick = () => { location.href = '../experiments.html'; };
 $('oHome').onclick = () => { close(); $('intro').classList.remove('off'); $('intro').scrollTop = 0; };
 document.querySelectorAll('#intro [data-lab]').forEach(b => { b.onclick = () => { $('intro').classList.add('off'); setLab(+b.dataset.lab); if (lab === 0 && M) reset(); if (lab === 1 && D) dReset(); if (lab === 2 && W) wReset(); }; });
-$('sw').onclick = () => setSwitch(!wOn); $('oSw').onclick = () => { setSwitch(!wOn); close(); };
+$('sw').onclick = () => setSwitch(!wOn);
 $('oGust').onclick = () => { if (!D) return close(); if (dAuto) banner('The gust front already came: restart for a new run'); else if (dTk >= dARM) gust(); else banner('Wait: SRNet is still learning'); close(); };
 $('oSpeed').onclick = () => { speed = speed === 1 ? 4 : 1; $('oSpeed').textContent = 'Speed ×' + speed; close(); };
 $('oReset').onclick = () => { if (lab === 1) { if (D) dReset(); } else if (lab === 2) { if (W) wReset(); } else reset(); close(); };
@@ -565,7 +539,7 @@ function paintChip(c, v, alert) {
   c.edges.material.color.lerp(col, .3); c.halo.material.color.lerp(col, .3); c.halo.material.opacity = alert ? .9 : .18 + .6 * v; c.halo.scale.setScalar(c.size * (2.2 + (alert ? 1.6 : v * 1.4)));
 }
 const AVG = [0, 1, 2].map(() => ({ init: false, m: new Float64Array(9), d: new Float64Array(9) }));
-const dtr = $('dTrace'), dtx = dtr.getContext('2d'), RED = new THREE.Color(ALERT), wtr = $('wTrace'), wtx = wtr.getContext('2d'), wHole = new THREE.Color(0x05060a);
+const dtr = $('dTrace'), dtx = dtr.getContext('2d'), RED = new THREE.Color(ALERT), wtr = document.createElement('canvas'), wtx = wtr.getContext('2d'), wHole = new THREE.Color(0x05060a);
 function loop(t) {
   requestAnimationFrame(loop);
   const dt = prev ? Math.min(.1, (t - prev) / 1000) : 0; prev = t; clock += dt;
