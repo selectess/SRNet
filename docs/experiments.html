@@ -79,6 +79,7 @@
     </div>
   </div>
   <p style="font-size:14.5px;margin-top:22px;"><strong>Method.</strong> SERVER mode, 50 steps/s. SRNet learns for 30 s, the reflex is then armed, the motor is reversed at 40 s and 40 s are observed. Random start and ±0.5 N noise per step; each run gets its own hashed seed.</p>
+  <div class="cta-row" style="margin-top:22px;"><a class="btn teal" href="lab/?lab=0">Run Experiment A in the lab →</a></div>
   <div class="boundary d4"><h3>Limits</h3><p>SRNet's outputs say <em>when</em>, never <em>which way</em>: alone it cannot steer. Readaptation is weak: after the motor is restored, REFLEX rarely holds 10 steps in a row, and if the reversed state is short SRNet can accept the repeated falls as its new normal.</p></div>
 </div></section>
 
@@ -114,6 +115,7 @@
     </div>
   </div>
   <p style="font-size:14.5px;margin-top:22px;"><strong>Method.</strong> 3D rigid body, 1 kg, four motors of 4.5 N each with 40 ms lag, quadratic air drag, wind with a height profile and turbulence. Fixed cascaded PID pilot, tilt limit 55°. Physics at 500 steps/s, SRNet at 50 steps/s, SERVER mode. Normal wind of 0 to 7 m/s; SRNet learns for 30 s, the reflex is then armed; the gust front, reached in under 0.5 s, comes at 40 s; each run ends at 70 s. Both drones of a run get the same wind. Crash criterion fixed before the runs: tilt above 60° in flight, touchdown faster than 1.5 m/s vertically or 3 m/s horizontally or tilted more than 30°, or leaving a 25 m zone around the pad.</p>
+  <div class="cta-row" style="margin-top:22px;"><a class="btn teal" href="lab/?lab=1">Run Experiment B in the lab →</a></div>
   <div class="boundary d4"><h3>Limits</h3><p>SRNet absorbs slow change by design, so a storm that builds gradually is rarely seen. 18 of the 29 drones that start landing after the gust front are still lost or touch down too hard: a fixed landing from 2 m in 19 to 24 m/s of wind rarely survives. The landing is one fixed action; SRNet chooses nothing.</p></div>
 </div></section>
 
