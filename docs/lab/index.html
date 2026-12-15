@@ -83,6 +83,8 @@ body.wh #sw{display:flex}
 #intro button{font:600 15px Geist,sans-serif;color:#fff;border-radius:24px;min-height:44px;padding:0 20px;cursor:pointer;border:1px solid rgba(170,200,255,.6);background:linear-gradient(160deg,rgba(40,70,160,.6),rgba(8,12,34,.9))}
 #intro button.go{background:linear-gradient(90deg,#3a6bff,#6b3dff);border-color:rgba(190,210,255,.9);font-size:16px;padding:0 26px;box-shadow:0 0 26px rgba(80,120,255,.55)}
 #intro .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:22px 0 0}
+#intro a.back{font:600 15px Geist,sans-serif;color:#fff;text-decoration:none;border-radius:24px;min-height:44px;padding:0 20px;display:inline-flex;align-items:center;border:1px solid rgba(170,200,255,.6);background:linear-gradient(160deg,rgba(40,70,160,.6),rgba(8,12,34,.9))}
+#intro a.back:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 #intro .note{font-size:12.5px;color:var(--mut);margin-top:18px;line-height:1.5;max-width:760px}
 #intro button:focus-visible,#sw:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#banner,#fab .opt,.card{transition:none}}
@@ -105,7 +107,7 @@ body.wh #sw{display:flex}
 <div class="res">Measured, 100 runs: <b>11/100 drones intact</b> with SRNet, 0/100 with the pilot alone. SRNet sees the gust front in 29/100 runs, 0.58 s after it arrives (median). <b>0/100</b> false landings in 120 s of normal wind.</div>
 <button data-lab="1">Open Experiment B</button></article>
 </div>
-<div class="bar"><button class="go" data-lab="0">Enter the lab</button></div>
+<div class="bar"><button class="go" data-lab="0">Enter the lab</button><a class="back" href="../experiments.html">← SRNet site</a></div>
 <p class="note">Emulator, not a simulation of results: nothing on the lab page is scripted. Gravity and push buttons in Experiment A are live extras and are not part of the measured runs.</p>
 </div>
 </section>
@@ -120,6 +122,7 @@ body.wh #sw{display:flex}
   <div id="fab">
     <button class="main" id="fabBtn" aria-label="Menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3v16M3 11h16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <button class="opt" id="oHome">About the experiments</button>
+    <button class="opt" id="oSite">SRNet site</button>
     <button class="opt" id="oLab">Next: Experiment B · drone</button>
     <button class="opt acc lab-wh" id="oSw">SRNet reflex: turn off</button>
     <button class="opt acc lab-dr" id="oGust">Gust front now</button>
@@ -546,6 +549,7 @@ const viewNames = () => [VIEWS, DVIEWS, WVIEWS][lab];
 function setLab(n) { lab = n; document.body.classList.toggle('dr', lab === 1); document.body.classList.toggle('wh', lab === 2); $('oLab').textContent = 'Next: ' + LABNAME[(lab + 1) % 2]; wPts.visible = lab === 1; $('pitch').textContent = PITCH[lab];
   domLabels.forEach((ls, li) => ls.forEach(s => { s.visible = li === lab; })); view = lab ? 2 : 0; $('oView').textContent = viewNames()[view]; frame(); if (lab === 1) dStart(); if (lab === 2) wStart(); shut(); close(); }
 $('oLab').onclick = () => setLab((lab + 1) % 2);
+$('oSite').onclick = () => { location.href = '../experiments.html'; };
 $('oHome').onclick = () => { close(); $('intro').classList.remove('off'); $('intro').scrollTop = 0; };
 document.querySelectorAll('#intro [data-lab]').forEach(b => { b.onclick = () => { $('intro').classList.add('off'); setLab(+b.dataset.lab); if (lab === 0 && M) reset(); if (lab === 1 && D) dReset(); if (lab === 2 && W) wReset(); }; });
 $('sw').onclick = () => setSwitch(!wOn); $('oSw').onclick = () => { setSwitch(!wOn); close(); };
