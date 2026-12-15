@@ -20,7 +20,8 @@ struct DroneDemo {
     // in_mode 0: change of thrust command, its change, change of rotor speed | accelerations, jerk | change of body rates
     // in_mode 1: first-order fluxes in SI units, like the reference plugs (rates of cumulative quantities):
     //            thrust asked, thrust given, mean rotor speed | velocity x, y, z | body rates p, q, r
-    int in_mode = 1;
+    // in_mode 5 (default from 2026-12-15): motors | velocity x, y, z | thrust differences between opposite rotors and between the two rotor pairs (N)
+    int in_mode = 5;
     bool start_in_wind = true; 
     int debounce = 10;            // 0: REFLEX on >= reflex_window of the last 16 ticks; N > 0: N consecutive REFLEX ticks (SRNet's own --debounce rule)
     int streak = 0;   // true: the run starts with the normal wind already blowing (no dead-calm start)
@@ -42,6 +43,13 @@ struct DroneDemo {
         const double T = 0.002 * sub;
         double tc = d.demand, rot = 0; for (int i = 0; i < 4; ++i) rot += d.rot[i]; rot /= 4;
         const double dtc = tc - tc_prev;
+        if (in_mode == 5) {   // as in_mode 1, but the attitude domain reads the thrust differences the motors apply (torque effort) instead of the body rates
+            double tg = 0, c[4]; for (int i = 0; i < 4; ++i) { c[i] = d.kf * d.rot[i] * d.rot[i]; tg += c[i]; }
+            x[0] = tc; x[1] = tg; x[2] = rot;
+            for (int i = 0; i < 3; ++i) x[3 + i] = d.v[i];
+            x[6] = c[0] - c[2]; x[7] = c[1] - c[3]; x[8] = (c[0] + c[2]) - (c[1] + c[3]);
+            tc_prev = tc; rot_prev = rot; return;
+        }
         if (in_mode == 1) {
             double tg = 0; for (int i = 0; i < 4; ++i) tg += d.kf * d.rot[i] * d.rot[i];
             x[0] = tc; x[1] = tg; x[2] = rot;
