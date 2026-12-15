@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SRNet · reflex safety lab</title>
+<meta name="claude:search" content="SRNet reflex safety lab: an intro page describing two experiments (A: CartPole with a reversed motor, B: drone in a gust front), then a live 3D emulator where SRNet, compiled to WebAssembly and unmodified, watches each machine. Fixed metric rail with measured results over 100 runs, method and limits.">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#e9efff;--mut:#8796c8;--edge:rgba(110,150,255,.30);--glow:rgba(60,110,255,.22);--cyan:#5fe1ff;--vio:#9b6bff;--bad:#ff3d7f;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:14px/1.4 Geist,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+/* layout: the 3D stage never sits under the metrics. Wide screens: rail on the left. Narrow: title on top, metrics strip at the bottom. */
+body{display:grid;height:100vh;height:100dvh;grid-template-columns:clamp(220px,21vw,270px) 1fr;grid-template-rows:auto 1fr;grid-template-areas:"head stage" "rail stage"}
+#head{grid-area:head;padding:14px 14px 6px;border-right:1px solid rgba(90,130,255,.14);background:linear-gradient(180deg,#03050d,#020308)}
+#rail{grid-area:rail;padding:6px 12px 14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;border-right:1px solid rgba(90,130,255,.14);background:#020308;scrollbar-width:thin}
+#stage{grid-area:stage;position:relative;overflow:hidden;background:#000}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.02em;background:linear-gradient(90deg,#fff,#9fc0ff 55%,#b79bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pitch{font-size:11.5px;color:var(--mut);margin-top:3px}
+#status{font:500 10px 'Geist Mono',monospace;color:var(--cyan);margin-top:5px;text-shadow:0 0 8px rgba(95,225,255,.45)}#status.err{color:var(--bad)}
+#hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:12px;padding:5px 12px;border-radius:99px;background:rgba(10,18,50,.55);border:1px solid var(--edge);box-shadow:0 0 18px var(--glow);color:#ffd27a;white-space:nowrap;pointer-events:none;z-index:3}
+#hint:empty{display:none}
+.card{position:relative;background:linear-gradient(160deg,rgba(36,64,160,.22),rgba(8,12,34,.6));border:1px solid var(--edge);border-radius:12px;padding:8px 11px;cursor:pointer;user-select:none;box-shadow:0 0 16px var(--glow),inset 0 1px 0 rgba(255,255,255,.07);transition:border-color .2s,box-shadow .2s;flex:none}
+.card:hover{border-color:rgba(150,190,255,.65);box-shadow:0 0 26px rgba(80,130,255,.4),inset 0 1px 0 rgba(255,255,255,.12)}
+.card .t{font-size:10.5px;color:var(--mut);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .v{font:700 18px/1.2 Geist,sans-serif;text-shadow:0 0 12px rgba(120,170,255,.45);white-space:nowrap}
+.card .v b{color:var(--cyan)}.card .v i{font-style:normal;color:var(--bad)}
+.card .more{display:none}
+.card canvas{display:block;width:100%;height:30px;margin-top:3px}
+.card.big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,92vw);max-height:86vh;overflow:auto;padding:16px 18px;z-index:40;cursor:zoom-out;background:linear-gradient(160deg,rgba(30,55,140,.6),rgba(4,8,24,.96));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card.big .t{font-size:13px;white-space:normal}.card.big .v{font-size:28px}
+.card.big .more{display:block;margin-top:10px;color:#d6e0ff;font-size:13.5px;line-height:1.5}
+.card.big canvas{height:120px}
+.more table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.more td{padding:4px 0;border-bottom:1px solid rgba(120,160,255,.16)}.more td:last-child{text-align:right;font-weight:700;padding-left:8px}
+.more ul{margin:6px 0 0;padding-left:18px}.more li{margin:3px 0}
+.more h4{margin:12px 0 2px;font-size:12px;color:var(--cyan);font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.key{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--mut)}.key span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--c);box-shadow:0 0 6px var(--c)}
+#scrim{position:fixed;inset:0;background:rgba(0,2,10,.6);opacity:0;pointer-events:none;transition:opacity .2s;z-index:35}#scrim.on{opacity:1;pointer-events:auto}
+#fab{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:10px;z-index:30}
+#fab button{font:500 14px Geist,sans-serif;color:var(--ink);background:linear-gradient(160deg,rgba(40,70,160,.5),rgba(8,12,34,.8));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--edge);border-radius:24px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap;box-shadow:0 0 18px var(--glow)}
+#fab .main{width:54px;height:54px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#8fb6ff,#3a6bff 45%,#6b3dff);border-color:rgba(170,200,255,.8);display:grid;place-items:center;box-shadow:0 0 30px rgba(80,120,255,.7),0 0 60px rgba(120,80,255,.3)}
+#fab .main svg{transition:transform .25s}#fab.open .main svg{transform:rotate(45deg)}
+#fab .opt{opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .2s,transform .2s}
+#fab.open .opt{opacity:1;transform:none;pointer-events:auto}
+#fab .opt.acc{border-color:rgba(255,90,150,.8);color:#fff;background:linear-gradient(160deg,rgba(255,60,130,.55),rgba(90,20,80,.8));box-shadow:0 0 22px rgba(255,60,130,.4)}
+#fab button:focus-visible,.card:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#banner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.92);opacity:0;transition:opacity .3s,transform .3s;font-size:clamp(17px,4.4vw,32px);font-weight:700;text-shadow:0 0 24px rgba(90,140,255,.9),0 4px 30px #000;pointer-events:none;text-align:center;width:90%;z-index:10}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);padding:20px;text-align:center;z-index:5}
+/* narrow screens (phones, portrait tablets): title bar on top, 3D in the middle, metrics as a fixed strip at the bottom */
+@media (max-width:899px), (max-width:1100px) and (orientation:portrait){
+  body.dr #rail .key.lab-dr{display:none!important}
+  body{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"head" "stage" "rail"}
+  #head{border-right:0;border-bottom:1px solid rgba(90,130,255,.14);padding:max(8px,env(safe-area-inset-top)) 12px 7px}
+  .pitch{display:none}
+  #rail{flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-top:1px solid rgba(90,130,255,.14);padding:8px 10px max(8px,env(safe-area-inset-bottom));scroll-snap-type:x mandatory}
+  #rail .card{width:136px;scroll-snap-align:start;padding:7px 9px}
+  #rail .card .v{font-size:16px}
+  #rail .key{display:none}
+}
+.lab-dr,.lab-wh{display:none!important}body.dr .lab-cp,body.wh .lab-cp{display:none!important}body.dr .lab-dr,body.wh .lab-wh{display:block!important}body.dr .key.lab-dr,body.wh .key.lab-wh{display:flex!important}
+body.wh #fab button.lab-wh{display:inline-block!important}
+#sw{position:absolute;left:14px;top:12px;z-index:12;display:none;align-items:center;gap:10px;font:600 13px Geist,sans-serif;color:var(--ink);background:rgba(10,18,50,.7);border:1px solid var(--edge);border-radius:99px;padding:6px 8px 6px 14px;cursor:pointer;box-shadow:0 0 18px var(--glow);min-height:44px}
+body.wh #sw{display:flex}
+#sw .knob{width:52px;height:28px;border-radius:99px;background:#2a2f45;position:relative;transition:background .2s}
+#sw .knob::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cfd8ff;transition:left .2s}
+#sw.on .knob{background:linear-gradient(90deg,#3a6bff,#9b6bff)}#sw.on .knob::after{left:27px;background:#fff}
+#sw b{min-width:2.4em;color:var(--mut)}#sw.on b{color:var(--cyan)}
+#intro{position:fixed;inset:0;z-index:60;overflow-y:auto;background:radial-gradient(ellipse at 30% 0%,#0b1640 0%,#02030a 55%,#000 100%);color:var(--ink);-webkit-overflow-scrolling:touch}
+#intro.off{display:none}
+#intro .wrap{max-width:1060px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 22px 48px}
+#intro h1{font-size:clamp(26px,4.4vw,40px);margin:0 0 10px}
+#intro .lead{font-size:clamp(15px,1.9vw,18px);line-height:1.55;color:#cdd8ff;max-width:760px;margin:0 0 14px}
+#intro .proto{font-size:14px;line-height:1.55;color:var(--mut);max-width:760px;margin:0 0 22px}
+#intro .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+#intro article{background:linear-gradient(160deg,rgba(36,64,160,.25),rgba(8,12,34,.75));border:1px solid var(--edge);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 22px var(--glow)}
+#intro article .tag{font:600 11px 'Geist Mono',monospace;letter-spacing:.12em;color:var(--cyan)}
+#intro article h2{margin:0;font-size:19px}
+#intro article p{margin:0;font-size:14px;line-height:1.55;color:#d6e0ff}
+#intro article .res{font-size:13px;line-height:1.5;color:var(--mut);border-top:1px solid rgba(120,160,255,.18);padding-top:10px;margin-top:auto}
+#intro article .res b{color:var(--ink)}
+#intro button{font:600 15px Geist,sans-serif;color:#fff;border-radius:24px;min-height:44px;padding:0 20px;cursor:pointer;border:1px solid rgba(170,200,255,.6);background:linear-gradient(160deg,rgba(40,70,160,.6),rgba(8,12,34,.9))}
+#intro button.go{background:linear-gradient(90deg,#3a6bff,#6b3dff);border-color:rgba(190,210,255,.9);font-size:16px;padding:0 26px;box-shadow:0 0 26px rgba(80,120,255,.55)}
+#intro .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:22px 0 0}
+#intro .note{font-size:12.5px;color:var(--mut);margin-top:18px;line-height:1.5;max-width:760px}
+#intro button:focus-visible,#sw:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#banner,#fab .opt,.card{transition:none}}
+</style>
+</head>
+<body>
+<section id="intro" aria-label="About the experiments">
+<div class="wrap">
+<h1>SRNet · a reflex safety layer</h1>
+<p class="lead">A controller, classical or trained by reinforcement learning, learned its job in a world with fixed laws. When a law changes, it does not notice: it keeps applying what it knows. SRNet is the sensory layer beneath it. It reads first-order signals from three physical domains, learns how the machine normally behaves, and reports REFLEX when the world stops behaving that way. A fixed wire then triggers one fixed safe action. SRNet never steers and chooses nothing; it only says when.</p>
+<p class="proto">Every experiment follows the same protocol. The machine runs in its normal regime while SRNet learns for 30 s; the reflex is then armed and fires on 10 consecutive REFLEX steps. Then a physical law breaks, and we measure over 100 runs: incidents, SRNet's reaction time, and false alarms in calm. The machines run in an emulator: their physics is computed step by step, and SRNet's own C++ (selectess/SRNet), unmodified, runs in your browser as WebAssembly. Every number shown is measured from these runs.</p>
+<div class="grid">
+<article><div class="tag">EXPERIMENT A</div><h2>CartPole · a reversed motor</h2>
+<p>Two identical carts balance a pole with the same pilot. One runs alone; on the other, SRNet is wired to the signals. Then a law neither has seen breaks: the motor is reversed. The pilot alone keeps pushing the way it learned and drops the pole again and again. SRNet notices that the world no longer behaves as before and fires its reflex, which inverts the command.</p>
+<p>Our pilot here is a fixed classical controller. The same argument holds for a pilot trained by reinforcement learning: even a well-trained network falls to a law it never saw, while SRNet has nothing to relearn to detect it. Running it with an RL pilot is the stronger next demonstration.</p>
+<div class="res">Measured, 100 runs: <b>96/100 carts rescued</b>; after the reversal the pilot alone falls 120.8 times on average, with SRNet 5.7. First REFLEX 0.26 s after the break. <b>0/100</b> false flips in 120 s of calm.</div>
+<button data-lab="0">Open Experiment A</button></article>
+<article><div class="tag">EXPERIMENT B</div><h2>Drone · a gust front</h2>
+<p>A drone hovers with its pilot in wind that varies normally, and SRNet learns that regime. Then a gust front of 19 to 24 m/s arrives, beyond the roughly 17 m/s its motors can hold. The pilot alone fights to hold its position and is lost. With SRNet, the fixed reflex starts a controlled landing.</p>
+<div class="res">Measured, 100 runs: <b>11/100 drones intact</b> with SRNet, 0/100 with the pilot alone. SRNet sees the gust front in 29/100 runs, 0.58 s after it arrives (median). <b>0/100</b> false landings in 120 s of normal wind.</div>
+<button data-lab="1">Open Experiment B</button></article>
+</div>
+<div class="bar"><button class="go" data-lab="0">Enter the lab</button></div>
+<p class="note">Emulator, not a simulation of results: nothing on the lab page is scripted. Gravity and push buttons in Experiment A are live extras and are not part of the measured runs.</p>
+</div>
+</section>
+<header id="head"><h1>SRNet · reflex safety layer</h1><div class="pitch" id="pitch">A fixed controller balances a pole. SRNet, untouched, reads first-order sensor signals and fires a reflex when the physics breaks.</div><div id="status">loading…</div></header>
+
+<main id="stage">
+  <canvas id="gl" aria-label="3D view: SRNet's three domains as glass layers with live signals flowing through, and two carts below"></canvas>
+  <div id="load">Loading SRNet…</div>
+  <div id="hint"></div>
+  <div id="banner"></div>
+  <button id="sw" class="on" aria-pressed="true" aria-label="SRNet reflex on or off">SRNet reflex <b>ON</b><span class="knob"></span></button>
+  <div id="fab">
+    <button class="main" id="fabBtn" aria-label="Menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3v16M3 11h16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button class="opt" id="oHome">About the experiments</button>
+    <button class="opt" id="oLab">Next: Experiment B · drone</button>
+    <button class="opt acc lab-wh" id="oSw">SRNet reflex: turn off</button>
+    <button class="opt acc lab-dr" id="oGust">Gust front now</button>
+    <button class="opt acc lab-cp" id="oMotor">Reverse motor</button>
+    <button class="opt lab-cp" id="oGrav">Gravity: 9.8 m/s²</button>
+    <button class="opt lab-cp" id="oPush">Push carts</button>
+    <button class="opt" id="oView">View: SRNet</button>
+    <button class="opt" id="oSpeed">Speed ×1</button>
+    <button class="opt" id="oReset">Restart</button>
+  </div>
+</main>
+
+<aside id="rail" aria-label="Live metrics">
+  <div class="card lab-dr" tabindex="0" id="cDB"><div class="t">SRNet + pilot · live</div><div class="v" id="dSB">hovering</div><div class="t" id="dLB">—</div>
+    <div class="more">The rear drone. Same fixed pilot as the front drone. When SRNet reports REFLEX on 10 steps in a row (SRNet's own debounce rule), once the reflex is armed at 30 s, a fixed wire starts one fixed action: a controlled landing that brakes ground speed within the 55° tilt limit and descends at 0.5 m/s. SRNet chooses nothing; it only says when normality broke.</div></div>
+  <div class="card lab-dr" tabindex="0" id="cDA"><div class="t">Pilot only · live</div><div class="v" id="dSA">hovering</div><div class="t" id="dLA">—</div>
+    <div class="more">The front drone. Fixed pilot that holds its position at 2 m. SRNet watches it too, but its output is wired to nothing.</div></div>
+  <div class="card lab-dr" tabindex="0" id="cDW"><div class="t">Wind at the drones · live</div><div class="v"><b id="dW">0</b> m/s</div><div class="t">motors hold up to about 17 m/s</div>
+    <div class="more">Mean wind at 2 m height, as set in the emulator. Each drone also feels turbulence and less wind near the ground (log profile). At 55° of tilt the four motors give about 14.7 N sideways, which holds a wind of about 17 m/s. The gust front of each run is drawn between 19 and 24 m/s.</div></div>
+  <div class="card lab-cp" tabindex="0" id="cB"><div class="t">SRNet + pilot · live</div><div class="v"><b id="fS">0</b> falls</div><div class="t" id="lB">command normal</div>
+    <div class="more">The rear cart. Same fixed pilot as the front cart. When SRNet reports REFLEX on 10 steps in a row (SRNet's own debounce rule), a fixed wire inverts the pilot's command, then waits 200 steps. SRNet chooses nothing; it only says when normality broke.</div></div>
+  <div class="card lab-cp" tabindex="0" id="cA"><div class="t">Pilot only · live</div><div class="v"><i id="fA">0</i> falls</div><div class="t" id="lA">no reflex</div>
+    <div class="more">The front cart. Fixed pilot, nothing wired to SRNet.</div></div>
+  <div class="card" tabindex="0" id="cState"><div class="t">SRNet state · live</div><div class="v" id="stV">learning</div><div class="t" id="vote">domains ○ ○ ○</div>
+    <div class="more">The right-hand cube is SRNet's state, computed by <code>SRNetServer::state_str</code>. REFLEX when the S_out alerts of 2 of the 3 domains agree (srnet.cpp line 418). DOUBT when the synthesis tension rises above 0.20, or the poles of 2 domains do (state_str). The three lamps on the last glass layer are the three domain alerts.</div></div>
+  <div class="card lab-cp" tabindex="0" id="cTrace"><div class="t">Surprise · last 10 s</div><canvas id="trace" width="480" height="120"></canvas>
+    <div class="more">Cyan: tension of SRNet's synthesis node. Pink ticks: REFLEX. Violet: command inverted. White line: physics broken. Read from the real WebAssembly SRNet at every step.</div></div>
+  <div class="card lab-cp" tabindex="0" id="cIn"><div class="t">Input activity · act · cart · pole</div><div class="v" id="inV">—</div>
+    <div class="more">9 numbers per step, one physical domain per SERVER domain. Like SRNet's reference plugs, only first-order signals go in: rates of stored quantities (momentum, position, angle, energy), never their differences. SRNet forms its own trends and predictions from them. Each glass cube on the left is one step: its 9 dots glow with each value's distance from its recent average.
+      <table><tr><td>Domain 0 · actuator</td><td>pilot command, applied force, power F·v</td></tr><tr><td>Domain 1 · cart</td><td>cart velocity, centre-of-mass velocity, pole-tip horizontal velocity</td></tr><tr><td>Domain 2 · pole</td><td>angular velocity, pole-tip vertical velocity, gravity power on the pole</td></tr></table>
+      Pole A of domain d reads its own 3 values; pole B reads the fixed cross-mix of <code>SRNetServer::step</code> (lines 377–380).</div></div>
+  <div class="card lab-cp" tabindex="0" id="cLat"><div class="t">Reflex latency · this run</div><div class="v" id="lat">—</div><div class="t" id="rate">0 steps/s</div>
+    <div class="more">Steps between the physics break and SRNet's first REFLEX, then the command inversion. 1 step = 20 ms. Over 100 measured runs the median first REFLEX came 13 steps (0.26 s) after the break, and the command was inverted after 27 steps (0.54 s), once REFLEX had held 10 steps in a row.</div></div>
+  <div class="card lab-cp" tabindex="0" id="cSci"><div class="t">Measured · 100 runs</div><div class="v"><b>96</b>/100 rescued</div>
+    <div class="more">
+      <table><tr><td>Mean falls after motor reversal · pilot alone</td><td>120.8</td></tr><tr><td>Mean falls after motor reversal · with SRNet</td><td>5.7</td></tr><tr><td>Runs rescued (≤ 3 falls)</td><td>96 / 100</td></tr><tr><td>False flips in the 10 s of armed calm</td><td>2 / 100</td></tr><tr><td>False flips in 120 s of armed calm</td><td>0 / 100</td></tr><tr><td>Median first REFLEX after the break</td><td>0.26 s</td></tr><tr><td>Median command inversion after the break</td><td>0.54 s</td></tr></table>
+      <h4>Robotics reading</h4>A sensor-level reflex that catches an actuator fault (a reversed motor) the controller was never designed for. Shown in an emulator, for one fault type.
+      <h4>Method</h4>SRNet C++ compiled to WebAssembly, unmodified, SERVER mode. 50 steps/s. SRNet learns for 30 s, the reflex is then armed, the motor is reversed at 40 s and 40 s are observed. Random start and ±0.5 N noise per step; each run gets its own hashed seed. WebAssembly and native C++ give identical numbers.
+      <h4>Readaptation · 100 runs each</h4>
+      <table><tr><td>Motor restored after 40 s reversed</td><td>3 / 100</td></tr><tr><td>… after 120 s reversed</td><td>23 / 100</td></tr><tr><td>… after 300 s reversed</td><td>61 / 100</td></tr><tr><td>When it readapts: corrective reflex</td><td>0.5–0.7 s</td></tr></table>
+      <h4>Limits</h4>
+      <ul><li>SRNet's outputs say <i>when</i>, never <i>which way</i>. Alone it cannot steer.</li><li>The reflex is armed after 30 s: SRNet's own REFLEX rate settles to its calm level after about 26 s of learning.</li><li>Over 120 s of armed calm, 0 of 100 runs had a false flip.</li><li>Readaptation is weak: after the motor is restored, REFLEX rarely holds 10 steps in a row.</li><li>If the reversed state is short, SRNet can accept the repeated falls as its new normal.</li></ul>
+    </div></div>
+  <div class="key lab-cp"><span style="--c:#4d8dff">actuator</span><span style="--c:#5fe1ff">cart</span><span style="--c:#9b6bff">pole</span><span style="--c:#ff3d7f">alert</span></div>
+  <div class="card lab-dr" tabindex="0" id="cDTrace"><div class="t">Surprise · last 10 s</div><canvas id="dTrace" width="480" height="120"></canvas>
+    <div class="more">Cyan: tension of SRNet's synthesis node. Pink ticks: REFLEX. Violet: landing. White line: gust front. Read from the real WebAssembly SRNet at every step.</div></div>
+  <div class="card lab-dr" tabindex="0" id="cDIn"><div class="t">Input activity · motors · body · attitude</div><div class="v" id="dInV">—</div>
+    <div class="more">9 numbers per step, one physical domain per SERVER domain. Like SRNet's reference plugs, only first-order signals go in, in SI units and unscaled: rates of stored quantities (impulse, rotor angle, position, attitude), never their differences. SRNet forms its own trends and predictions from them. The dots glow with each value's distance from its recent average.
+      <table><tr><td>Domain 0 · motors</td><td>thrust the pilot asks, thrust the rotors give, mean rotor speed</td></tr><tr><td>Domain 1 · body motion</td><td>velocity x, y, z</td></tr><tr><td>Domain 2 · attitude</td><td>rotation rates about the 3 body axes</td></tr></table></div></div>
+  <div class="card lab-dr" tabindex="0" id="cDLat"><div class="t">Reflex delay · this run</div><div class="v" id="dLat">—</div><div class="t" id="dRate">0 steps/s</div>
+    <div class="more">Time between the gust front and SRNet's REFLEX that starts the landing. 1 step = 20 ms. Over 100 measured runs, when the reflex came after the gust front, its median delay was 0.58 s: REFLEX must hold 10 steps in a row.</div></div>
+  <div class="card lab-dr" tabindex="0" id="cDSci"><div class="t">Measured · 100 runs</div><div class="v"><b>11</b>/100 intact · pilot <i>0</i></div>
+    <div class="more">
+      <table><tr><td>Drones intact on the ground · pilot alone</td><td>0 / 100</td></tr><tr><td>Drones intact on the ground · with SRNet</td><td>11 / 100</td></tr><tr><td>False landings before the gust front</td><td>0 / 100</td></tr><tr><td>False landings in 120 s of armed normal wind</td><td>0 / 100</td></tr><tr><td>REFLEX after the gust front</td><td>29 / 100</td></tr><tr><td>Median delay of that REFLEX</td><td>0.58 s</td></tr><tr><td>Loss of control · pilot alone / with SRNet</td><td>92 / 77</td></tr><tr><td>Left the 25 m zone · pilot alone / with SRNet</td><td>6 / 9</td></tr><tr><td>Hard touchdown · pilot alone / with SRNet</td><td>2 / 3</td></tr><tr><td>Lost drones: speed when they hit the ground</td><td>2.7 m/s down, 4.1 m/s across (median)</td></tr><tr><td>SRNet landings: vertical speed at touchdown</td><td>0.59 m/s median, 0.78 max</td></tr><tr><td>Slow storm (3 m/s per second): REFLEX / intact</td><td>8 / 6 of 100 · pilot alone 0</td></tr></table>
+      <h4>Crash criterion, fixed before the runs</h4>Tilt above 60° in flight, touchdown faster than 1.5 m/s vertically or 3 m/s horizontally or tilted more than 30°, or leaving a 25 m zone around the pad.
+      <h4>Method</h4>Emulator: 3D rigid body, 1 kg, four motors of 4.5 N each with 40 ms lag, quadratic air drag, wind with a height profile and turbulence. Fixed cascaded PID pilot, tilt limit 55°. Physics at 500 steps/s, SRNet at 50 steps/s, unmodified, SERVER mode, compiled to WebAssembly. The run starts in normal wind (0 to 7 m/s, changing every 5 s); SRNet learns for 30 s, the reflex is then armed; a gust front of 19 to 24 m/s, reached in under 0.5 s, comes at 40 s; each run ends at 70 s. Both drones of a run get the same wind; each run gets its own hashed seed. After a loss of control the emulator keeps running, pilot included, until the drone hits the ground: the crash you see is computed, not animated. Attitude is integrated as a quaternion. At the first touch of the frame (motor pods, prop hubs or landing feet) the motors are cut and the body settles under a contact model with friction; the outcome is judged at that first touch. WebAssembly and native C++ give identical numbers.
+      <h4>Limits</h4>
+      <ul><li>SRNet sees the gust front in 29 of 100 runs. It absorbs slow change by design, so a storm that builds at 3 m/s per second is seen in 8 of 100.</li><li>18 of the 29 drones that start landing after the gust front are still lost or touch down too hard: a fixed landing from 2 m in 19 to 24 m/s of wind rarely survives.</li><li>The landing is one fixed action. SRNet chooses nothing.</li><li>Results move by a few runs when the physics details change: SRNet's alerts are sensitive to them.</li><li>Drones, positions and heights are drawn to scale: 1 m = 1 unit.</li></ul>
+    </div></div>
+  
+  <div class="card lab-wh" tabindex="0" id="cW1"><div class="t">Vehicle · live</div><div class="v" id="wV">— km/h</div><div class="t" id="wV2">—</div>
+    <div class="more">Speed of the vehicle and the speed the driver sets. In the normal regime the driver changes the set speed every 8 s, between 52 and 64 km/h. If the reflex fires, the hub motors brake regeneratively at 3 m/s² down to 25 km/h and hold it: one fixed action that chooses nothing.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cW2"><div class="t">Road · live</div><div class="v" id="wR">smooth</div><div class="t" id="wR2">—</div>
+    <div class="more">The road is a fixed height map per wheel track, drawn for each run from its own seed. Smooth asphalt (ISO 8608 class A), then a rough section of 550 m starting 620 to 700 m from the start: over its first 150 m the roughness grows to between class B and C and pebbles grow from almost none to 1.5 per metre per track; after that, speed bumps (7 to 10 cm) every 70 to 130 m and potholes (4 to 10 cm deep) every 15 to 40 m. The vehicle meets each feature when its own physics brings it there.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cW3"><div class="t">This run · rough section</div><div class="v"><i id="wDmg">0</i> damage · <b id="wLift">0</b> lift-offs</div><div class="t" id="wAcc">seat 0.00 m/s² rms</div>
+    <div class="more">Counted only inside the rough section, with criteria fixed before any run. Damage event: a bump stop struck at more than 1 m/s, or a tyre pinched to its rim (deflection above 7.5 cm). Lift-off: a wheel off the road for more than 20 ms. Seat: vertical acceleration at the driver's seat, 0.5 m ahead of the centre of mass, unweighted.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cW4"><div class="t">Your runs · this session</div><div class="v" id="wTal">—</div><div class="t" id="wTal2">finish a run to compare</div>
+    <div class="more">Each run you finish here, with the switch on or off, measured in your browser. Roads differ from run to run, so compare many runs, or the 100-run table below.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cWTrace"><div class="t">Surprise · last 10 s</div><canvas id="wTrace" width="480" height="120"></canvas>
+    <div class="more">Cyan: tension of SRNet's synthesis node. Pink ticks: REFLEX. Violet: reflex fired (slowing). White line: the front wheel enters the rough section. Read from the real WebAssembly SRNet at every step.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cWIn"><div class="t">Input activity · drive · suspension · body</div><div class="v" id="wInV">—</div>
+    <div class="more">9 numbers per step, one physical domain per SERVER domain, all first-order: rates of stored or cumulative quantities, read the way SRNet's reference plugs read counters (the change over the 20 ms step divided by 20 ms).
+      <table><tr><td>Domain 0 · drive</td><td>hub motor power (kW), mean wheel rim speed, vehicle speed (m/s)</td></tr><tr><td>Domain 1 · suspension</td><td>suspension travel per second at each of the 3 corners (m/s)</td></tr><tr><td>Domain 2 · body</td><td>body travel per second: heave (m/s), pitch and roll (rad/s)</td></tr></table>
+      Before choosing these, three other first-order sets were tried on 40 roads (damper power, signed stroke velocity, signed body rates): none made SRNet's REFLEX hold 10 steps in the rough section either.</div></div>
+  <div class="card lab-wh" tabindex="0" id="cWSci"><div class="t">Measured · 100 runs</div><div class="v">reflex fired <b>0</b>/100</div>
+    <div class="more">
+      <table><tr><td>Reflex fired in the rough section</td><td>0 / 100</td></tr><tr><td>Reflex fired before the rough section</td><td>0 / 100</td></tr><tr><td>False reflex in 120 s of armed normal road</td><td>1 / 100</td></tr><tr><td>SRNet in REFLEX, normal road</td><td>0.7 % of steps</td></tr><tr><td>Longest REFLEX run in the rough section (40 roads)</td><td>5 steps (10 needed)</td></tr><tr><td>Damage events per run · SRNet on / off</td><td>9.1 / 9.1</td></tr><tr><td>Runs with damage · on / off</td><td>98 / 98</td></tr><tr><td>Bump stop strikes · rim strikes (all runs)</td><td>796 · 117</td></tr><tr><td>Wheel lift-offs per run</td><td>125</td></tr><tr><td>Seat acceleration, rough section</td><td>2.15 m/s² rms</td></tr><tr><td>Time through the section</td><td>34.4 s (median)</td></tr></table>
+      With the reflex unwired, SRNet keeps watching: the numbers are identical because it never fires.
+      <h4>Suspension, as built in cars today</h4>Each corner has a coil spring and a continuously variable damper (500 to 6000 N·s/m) whose valve follows its demand with a 12 ms lag, in line with production systems such as ZF's CDC, which sets the damping force of each wheel individually up to 100 times per second. The demand comes from a hybrid skyhook/groundhook comfort controller (70 % skyhook, 30 % groundhook), the usual semi-active control law. Bump and rebound stops at ±8 cm. Not modelled: camera road preview and fully active suspension.
+      <h4>Method</h4>Emulator: body with heave, pitch and roll (450 kg), three wheels (front 30 kg, rear 25 kg) with hub motors of 250 N·m, traction control, tyres as a rigid ring over the road with a radial spring (170 kN/m) that can lift off and a slip-based grip curve. Physics at 1000 steps/s, SRNet at 50 steps/s, unmodified, SERVER mode, WebAssembly; native C++ gives identical numbers. Run: normal road for 30 s of learning, reflex armed, the rough section arrives about 40 s in, the run ends when the rear wheels leave it. Each run has its own hashed seed; SRNet on and off drive the same 100 roads.
+      <h4>Why this safe action</h4>Slowing down is what a driver does on a broken road: the energy of every impact and the wheel hop both grow with speed. It needs no direction or choice, so SRNet only has to say when.
+      <h4>Limits</h4><ul><li>SRNet absorbs slow or growing noise by design; a road that gets rougher, even abruptly, stays inside what it treats as normal.</li><li>At the first speed bump SRNet goes to REFLEX for a few steps, then DOUBT, then adapts; later hits are absorbed.</li><li>The reflex rule (10 REFLEX in a row) is kept as for the other labs.</li></ul>
+      <h4>Sources</h4><ul><li>ZF, CDC continuous damping control: zf.com/products/en/cars/stories/cdc.html</li><li>Road profiles per ISO 8608 (waviness 2): link.springer.com/article/10.1007/s40534-017-0122-1</li></ul>
+    </div></div>
+  <div class="key lab-wh"><span style="--c:#4d8dff">drive</span><span style="--c:#5fe1ff">suspension</span><span style="--c:#9b6bff">body</span><span style="--c:#ff3d7f">alert</span></div>
+<div class="key lab-dr"><span style="--c:#4d8dff">motors</span><span style="--c:#5fe1ff">body</span><span style="--c:#9b6bff">attitude</span><span style="--c:#ff3d7f">alert</span></div>
+</aside>
+<div id="scrim"></div>
+
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="bloom.js"></script>
+<script src="srnet_cartpole.js"></script>
+<script src="srnet_drone.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const COL = [0x9aa6c8, 0x3d7bff, 0xffb020, 0xff3d7f], NAMES = ['learning', 'homeostasis', 'doubt', 'REFLEX'];
+const DOM_HUE = [0x4d8dff, 0x5fe1ff, 0x9b6bff];   // domain 0 actuator, 1 cart, 2 pole
+const ALERT = 0xff3d7f, WHITE = new THREE.Color(0xffffff);
+const stage = $('stage');
+const MOBILE = matchMedia('(max-width: 899px)').matches || matchMedia('(pointer: coarse)').matches;
+let D = null, dEngine = '', lab = 0, W = null, wEngine = '';
+let M = null, engine = '', speed = 1, motor = 1, hist = [], events = [], lastSign = 1, banT = 0, breakTick = -1, lat = null, view = 0;
+// ---------- renderer, bloom, mirror floor ----------
+const R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !MOBILE, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(MOBILE ? 1.5 : 2, devicePixelRatio)); R.outputEncoding = THREE.sRGBEncoding;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x000000); S.fog = new THREE.FogExp2(0x000000, .028);
+const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+const ctl = new THREE.OrbitControls(cam, R.domElement); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 3; ctl.maxDistance = 30; ctl.maxPolarAngle = Math.PI * .495;
+ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+let comp = null;
+try { comp = new THREE.EffectComposer(R); comp.addPass(new THREE.RenderPass(S, cam)); comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), MOBILE ? 1.05 : 1.25, .6, .08)); comp.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader)); } catch (e) { comp = null; }
+S.add(new THREE.HemisphereLight(0x4f6dff, 0x000000, .35));
+{ const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x05070d, roughness: 1, metalness: 0 })); floor.rotation.x = -Math.PI / 2; S.add(floor); }
+const ADD = THREE.AdditiveBlending;
+const glowMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o === undefined ? .95 : o, blending: ADD, depthWrite: false });
+const lineMat = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, blending: ADD, depthWrite: false });
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+function textCanvas(text, color, w) { const c = document.createElement('canvas'); c.width = w || 768; c.height = 96; const x = c.getContext('2d'); x.font = '500 40px Geist, sans-serif'; x.fillStyle = color; x.textAlign = 'center'; x.shadowColor = color; x.shadowBlur = 16; x.fillText(text, c.width / 2, 60); return c; }
+function label(text, scale, color) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(textCanvas(text, color || '#cfdcff')), transparent: true, depthWrite: false })); sp.scale.set(3.9 * scale, .49 * scale, 1); return sp; }
+const tex = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); return t; };
+const glowTex = tex(x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.22, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+// chip face: a dotted micro-grid like the modules inside the glass in the reference image
+const chipTex = tex(x => { x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 4; x.strokeRect(4, 4, 120, 120); x.fillStyle = '#fff'; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { x.globalAlpha = .35 + .65 * ((i * 7 + j) % 3 === 0); x.fillRect(16 + i * 15, 16 + j * 15, 6, 6); } });
+// ---------- SRNet, laid out as the forward pass of srnet.cpp, in the reference image's language ----------
+// stream of samples (left) → fibres fan into ports → glass layer 1: poles A/B (SRNet::step 236-237) → layer 2: hexagonal ring
+// (246-270) → layer 3: S_out (272-290) → layer 4: synthesis + 2-of-3 vote (SRNetServer::step 400-418) → fibres converge → state cube.
+const NET = new THREE.Group(); NET.position.set(0, 2.55, 0); S.add(NET); NET.updateMatrixWorld(true);
+const LX = [-2.0, -.55, .9, 2.35], TH = .22, PW = 2.7, PH = 3.9, OUTX = 4.6, STREAM0 = -11, FAN = -4.2;
+const DY = [1.2, 0, -1.2];
+const fibers = [], chips = [], P = [];
+function fiber(a, b, hue, bend, op, q) {
+  const dx = b.x - a.x, c1 = a.clone().add(new THREE.Vector3(dx * bend, 0, 0)), c2 = b.clone().add(new THREE.Vector3(-dx * bend, 0, 0));
+  const curve = bend ? new THREE.CubicBezierCurve3(a.clone(), c1, c2, b.clone()) : new THREE.LineCurve3(a.clone(), b.clone());
+  NET.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(bend ? 32 : 2)), lineMat(hue, op)));
+  fibers.push({ curve, hue: new THREE.Color(hue), q: q === undefined ? -1 : q });
+}
+// thick translucent glass slabs with bright neon edges
+LX.forEach(x => {
+  const g = new THREE.BoxGeometry(TH, PH, PW);
+  const slab = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x3060ff, emissive: 0x0a1a66, emissiveIntensity: .35, transparent: true, opacity: .14, roughness: .04, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }));
+  slab.position.x = x; NET.add(slab);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), lineMat(0x6f9bff, .9)); e.position.x = x; NET.add(e);
+  const e2 = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TH * .6, PH - .12, PW - .12)), lineMat(0x2d4fd0, .45)); e2.position.x = x; NET.add(e2);
+});
+// a chip = one real STPMC node; its glow is the node's live tension, pink when its alert fires
+function chip(pos, size, hue, d, n) {
+  const g = new THREE.Group(); g.position.copy(pos);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: chipTex, color: hue, transparent: true, opacity: .8, blending: ADD, depthWrite: false, side: THREE.DoubleSide })); face.rotation.y = Math.PI / 2;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(TH * 1.25, size, size), new THREE.MeshPhysicalMaterial({ color: hue, transparent: true, opacity: .16, roughness: .05, clearcoat: 1, depthWrite: false }));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), lineMat(hue, .85));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: hue, transparent: true, opacity: .25, blending: ADD, depthWrite: false })); halo.scale.setScalar(size * 2.4);
+  g.add(box, face, edges, halo); NET.add(g); const c = { g, face, edges, halo, hue, d, n, size }; chips.push(c); return c;
+}
+for (let d = 0; d < 3; d++) {
+  const pos = [];
+  pos[0] = new THREE.Vector3(LX[0], DY[d], -.6); pos[1] = new THREE.Vector3(LX[0], DY[d], .6);            // poles A (θ=0) and B (θ=π)
+  for (let k = 0; k < 6; k++) { const th = Math.PI / 6 + k * Math.PI / 3; pos[2 + k] = new THREE.Vector3(LX[1], DY[d] + Math.sin(th) * .42, -Math.cos(th) * .62); } // ring, θ = π/6 + kπ/3
+  pos[8] = new THREE.Vector3(LX[2], DY[d], 0);                                                                // S_out
+  for (let n = 0; n < 9; n++) chip(pos[n], n === 8 ? .42 : n < 2 ? .36 : .22, DOM_HUE[d], d, n);
+  // ring wiring drawn as traces inside layer 2: next/prev, opposite, 2↔4, 5↔7 (SRNet::init 199-206)
+  const E = [[2, 4], [5, 7]]; for (let k = 0; k < 6; k++) { E.push([2 + k, 2 + (k + 1) % 6]); if (k < 3) E.push([2 + k, 2 + k + 3]); }
+  E.forEach(([i, j]) => fiber(pos[i], pos[j], DOM_HUE[d], 0, .5));
+  [[0, 2], [0, 7], [1, 4], [1, 5]].forEach(([i, j]) => fiber(pos[i], pos[j], DOM_HUE[d], .55, .55));     // ring ← poles
+  for (let k = 2; k <= 7; k++) fiber(pos[k], pos[8], DOM_HUE[d], .55, .45);                               // S_out ← ring
+  P.push(pos);
+}
+// round input ports on the front face of layer 1: 3 channels for each pole
+const ports = [], PB = [[3, 6, 7], [6, 7, 0], [0, 2, 3]];  // pole B cross-mix of SRNetServer::step, as indices into x9
+for (let d = 0; d < 3; d++) for (let pole = 0; pole < 2; pole++) for (let ch = 0; ch < 3; ch++) {
+  const p = new THREE.Vector3(LX[0] - TH / 2 - .03, DY[d] + (1 - ch) * .27, pole ? .98 : -.98);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.09, .022, 10, 32), glowMat(0xbcd4ff)); ring.position.copy(p); ring.rotation.y = Math.PI / 2; NET.add(ring);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.07, 24), glowMat(0x7fa8ff, .45)); lens.position.copy(p); lens.rotation.y = -Math.PI / 2; NET.add(lens);
+  const q = pole ? PB[d][ch] : 3 * d + ch; ports.push({ p, ring, lens, q });
+  fiber(p, P[d][pole], DOM_HUE[d], .5, .5);                                     // port → its pole node
+}
+// fan: every port gets its own fibre from the stream's end, coloured by the domain its value comes from
+const FANP = new THREE.Vector3(FAN, 0, 0);
+ports.forEach(pt => fiber(FANP, pt.p, DOM_HUE[Math.floor(pt.q / 3)], .62, .7, pt.q));
+// layer 4: synthesis node + the three domain alert lamps (the vote)
+const SYN = new THREE.Vector3(LX[3], 0, .35), synth = chip(SYN, .5, 0xb9a3ff, -1, -1);
+const lamps = DY.map(y => { const m = new THREE.Mesh(new THREE.SphereGeometry(.085, 18, 12), glowMat(0x1c2a66)); m.position.set(LX[3], y, -.72); NET.add(m); return m; });
+for (let d = 0; d < 3; d++) { fiber(P[d][8], SYN, 0xb9a3ff, .6, .55); fiber(P[d][8], lamps[d].position, DOM_HUE[d], .6, .55); }
+// convergence to one output: the state cube
+const OUT = new THREE.Vector3(OUTX, 0, 0), orb = new THREE.Group(); orb.position.copy(OUT); NET.add(orb);
+const orbBox = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, .5), new THREE.MeshPhysicalMaterial({ color: 0x5fa0ff, transparent: true, opacity: .25, roughness: .03, clearcoat: 1, depthWrite: false }));
+const orbEdge = new THREE.LineSegments(new THREE.EdgesGeometry(orbBox.geometry), lineMat(0x9fc3ff, 1)), orbCore = new THREE.Mesh(new THREE.BoxGeometry(.24, .24, .24), glowMat(0x9fc3ff));
+const orbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x5fa0ff, transparent: true, opacity: .6, blending: ADD, depthWrite: false })); orbHalo.scale.setScalar(1.6);
+orb.add(orbBox, orbEdge, orbCore, orbHalo);
+for (let i = 0; i < 14; i++) { const a = new THREE.Vector3(LX[3] + TH / 2, (i % 7 - 3) * .45, (i < 7 ? -1 : 1) * (.3 + (i % 3) * .25)); fiber(a, OUT, i % 2 ? 0x9fc3ff : 0xb9a3ff, .5, .55); }
+fiber(SYN, OUT, 0xd7c9ff, .5, .9); lamps.forEach(l => fiber(l.position, OUT, ALERT, .5, .35));
+const stCanvas = textCanvas('learning', '#cfdcff', 512), stTex = new THREE.CanvasTexture(stCanvas), stLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: stTex, transparent: true, depthWrite: false })); stLabel.scale.set(2.2, .41, 1); stLabel.position.copy(OUT).add(new THREE.Vector3(0, .62, 0)); NET.add(stLabel);
+let stShown = '';
+function setStateLabel(n, c) { if (stShown === n) return; stShown = n; const x = stCanvas.getContext('2d'); x.clearRect(0, 0, 512, 96); x.font = '600 44px Geist, sans-serif'; x.textAlign = 'center'; x.fillStyle = c; x.shadowColor = c; x.shadowBlur = 18; x.fillText(n, 256, 62); stTex.needsUpdate = true; }
+const orbLight = new THREE.PointLight(0x5fa0ff, 1, 7); orbLight.position.copy(OUT); NET.add(orbLight);
+// small labels: quiet, only what the eye needs
+[['poles A · B', 0], ['ring of 6', 1], ['S_out', 2], ['vote', 3]].forEach(([t, i]) => { const s = label(t, .36, '#7f9be8'); s.position.set(LX[i], PH / 2 + .22, 0); NET.add(s); });
+const domLabels = [['actuator', 'cart', 'pole'], ['motors', 'body', 'attitude'], ['drive', 'suspension', 'body']].map((names, li) => names.map((n, d) => { const s = label(n, .34, hex(DOM_HUE[d])); s.position.set(LX[0], DY[d] + .48, -1.62); s.visible = !li; NET.add(s); return s; }));
+// the stream: one glass cube per SRNet step, its 9 dots are the 9 inputs (rows = domains)
+const dotGeo = new THREE.PlaneGeometry(.06, .06), packets = [];
+for (let i = 0; i < 11; i++) {
+  const g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(.34, .34, .34), new THREE.MeshPhysicalMaterial({ color: 0x4d7dff, transparent: true, opacity: .2, roughness: .03, clearcoat: 1, depthWrite: false }));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), lineMat(0x8fb6ff, .95)); g.add(box, e);
+  const dots = []; for (let d = 0; d < 3; d++) for (let c = 0; c < 3; c++) { const m = new THREE.Mesh(dotGeo, glowMat(DOM_HUE[d])); m.position.set(0, (1 - d) * .09, (c - 1) * .09); m.rotation.y = -Math.PI / 2; g.add(m); dots.push(m);
+    const m2 = m.clone(); m2.material = m.material; m2.rotation.y = 0; m2.position.set((c - 1) * .09, (1 - d) * .09, .171); g.add(m2); }
+  g.position.set(STREAM0 + i * ((FAN - .3 - STREAM0) / 11), 0, 0); NET.add(g); packets.push({ g, dots, v: new Array(9).fill(0) });
+}
+NET.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(STREAM0 - 4, 0, 0), FANP]), lineMat(0x4d8dff, .7)));
+const streamGlow = new THREE.Mesh(new THREE.PlaneGeometry(FAN - STREAM0 + 4, .5), new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2f5dff, transparent: true, opacity: .35, blending: ADD, depthWrite: false })); streamGlow.position.set((FAN + STREAM0 - 4) / 2, -.17, 0); streamGlow.rotation.x = -Math.PI / 2; NET.add(streamGlow);
+// light pulses along every fibre
+const NPUL = MOBILE ? 180 : 360, pPos = new Float32Array(NPUL * 3), pCol = new Float32Array(NPUL * 3), pul = [];
+for (let i = 0; i < NPUL; i++) pul.push({ f: (i * 7) % fibers.length, t: Math.random(), s: .35 + Math.random() * .5 });
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+NET.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .1, map: glowTex, vertexColors: true, transparent: true, blending: ADD, depthWrite: false })));
+// ---------- the two robots, on glass platforms below the network (rear cart = SRNet + pilot) ----------
+const SC = .9, RX = 7.8;
+{ const kl = new THREE.DirectionalLight(0xffffff, 1.1); kl.position.set(-6, 8, 9); S.add(kl); S.add(new THREE.AmbientLight(0x8090c0, .35)); }
+function rig(z, tagged) {
+  const g = new THREE.Group(); g.position.set(RX, 0, z); S.add(g);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.4 * 2 * SC + 2, .08, 1.8), new THREE.MeshStandardMaterial({ color: 0x1c2c60, roughness: .45, metalness: .3, emissive: 0x000000 })); base.position.y = .03; g.add(base);
+  { const be = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), lineMat(tagged ? 0xb9a3ff : 0x4d7dff, .8)); be.position.copy(base.position); g.add(be); }
+  for (const dz of [-.16, .16]) { const r = new THREE.Mesh(new THREE.BoxGeometry(2.4 * 2 * SC, .02, .02), glowMat(0x3d6dff)); r.position.set(0, .12, dz); g.add(r); }
+  for (const x of [-1, 1]) { const s = new THREE.Mesh(new THREE.BoxGeometry(.03, .2, .42), glowMat(ALERT, .7)); s.position.set(x * 2.4 * SC, .2, 0); g.add(s); }
+  const cart = new THREE.Group(); cart.position.y = .22; g.add(cart);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .16, .44), new THREE.MeshStandardMaterial({ color: 0x3060ff, roughness: .35, metalness: .25 })); cart.add(body);
+  cart.add(new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), lineMat(tagged ? 0xd2c2ff : 0x9fc3ff, 1)));
+  const pv = new THREE.Group(); pv.position.y = .09; cart.add(pv);
+  const L = 1.35, pc = tagged ? COL[1] : 0x9fc3ff, pm = new THREE.MeshStandardMaterial({ color: pc, emissive: pc, emissiveIntensity: .35, roughness: .3, metalness: .2 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, L, 10), pm); pole.position.y = L / 2; pv.add(pole);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), pm); tip.position.y = L; pv.add(tip);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, blending: ADD, depthWrite: false })); halo.position.y = L; halo.scale.setScalar(.6); pv.add(halo);
+  const t = label(tagged ? 'SRNET + PILOT' : 'PILOT ONLY', .42, tagged ? '#d2c2ff' : '#9fc3ff'); t.position.set(-2.4 * SC - .2, .5, 0); g.add(t);
+  return { g, cart, pv, pm, halo, base, flash: 0 };
+}
+const rigs = [rig(2.4, false), rig(0, true)];     // [0] front: pilot only, [1] rear (nearer the network): SRNet + pilot
+// output fibre from the state cube down to the SRNet cart's reflex wire
+const outPath = new THREE.CatmullRomCurve3([NET.localToWorld(OUT.clone()), new THREE.Vector3(5.3, 1.4, 0), new THREE.Vector3(RX - 2.4 * SC - .3, .35, 0)]);
+S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(outPath.getPoints(48)), lineMat(0x9b6bff, .55)));
+const outBall = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: ALERT, transparent: true, opacity: 0, blending: ADD, depthWrite: false })); outBall.scale.setScalar(.6); S.add(outBall); let outT = 1;
+
+// ---------- drone lab: two quadrotors on wide pads beside the carts (rear pad = SRNet + pilot). Drawn to scale: 1 m = 1 unit ----------
+const DX = 36, DS = 1, DZ = [6, 0];
+function droneRig(z, tagged) {
+  const g = new THREE.Group(); g.position.set(DX, 0, z); S.add(g);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(6, .01, 3), new THREE.MeshStandardMaterial({ color: 0x1c2c60, roughness: .45, metalness: .3, emissive: 0x000000 })); pad.position.y = -.004; g.add(pad);
+  { const e = new THREE.LineSegments(new THREE.EdgesGeometry(pad.geometry), lineMat(tagged ? 0xb9a3ff : 0x4d7dff, .8)); e.position.copy(pad.position); g.add(e); }
+  const home = new THREE.Mesh(new THREE.RingGeometry(.3, .34, 40), glowMat(tagged ? 0xb9a3ff : 0x3d6dff, .8)); home.rotation.x = -Math.PI / 2; home.position.y = .003; g.add(home);
+  const zone = new THREE.Mesh(new THREE.RingGeometry(25 - .06, 25, 200), glowMat(ALERT, .16)); zone.rotation.x = -Math.PI / 2; zone.position.y = .002; g.add(zone);   // 25 m zone
+  // the body: same geometry as the emulator's contact points (hub at the centre of mass, motor pods at 0.127 m on both axes,
+  // prop hubs 3 cm above them, landing feet 5 cm below). Local axes: x = body x, y = body z (up), z = -body y.
+  const body = new THREE.Group(); g.add(body);
+  const bc = tagged ? 0x6a4dff : 0x3060ff, bm = new THREE.MeshStandardMaterial({ color: bc, roughness: .35, metalness: .25, emissive: bc, emissiveIntensity: .2 });
+  const hub = new THREE.Mesh(new THREE.BoxGeometry(.12, .05, .12), bm); body.add(hub);
+  body.add(new THREE.LineSegments(new THREE.EdgesGeometry(hub.geometry), lineMat(tagged ? 0xd2c2ff : 0x9fc3ff, 1)));
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .03), glowMat(0x5fe1ff)); nose.position.set(.075, 0, 0); body.add(nose);
+  for (const [fx, fz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.008, .05, .008), bm); leg.position.set(fx * .06, -.025, fz * .06); body.add(leg); }
+  const rotors = [], L = .18 / Math.SQRT2;
+  // rotor i where the emulator's mixer puts it: body (x, y) signs (-,-) (+,+) (-,+) (+,-)
+  [[-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([sx, sy]) => {
+    const px = sx * L, pz = -sy * L;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.18, .012, .016), bm); arm.position.set(px / 2, 0, pz / 2); arm.rotation.y = -Math.atan2(pz, px); body.add(arm);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .03, 12), bm); m.position.set(px, .015, pz); body.add(m);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .003, 28), new THREE.MeshBasicMaterial({ color: 0x9fc3ff, transparent: true, opacity: .35, blending: ADD, depthWrite: false })); disc.position.set(px, .03, pz); body.add(disc);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(.2, .004, .018), new THREE.MeshStandardMaterial({ color: 0xe9efff, roughness: .4 })); blade.position.copy(disc.position); body.add(blade);
+    rotors.push({ disc, blade });
+  });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, blending: ADD, depthWrite: false })); halo.scale.setScalar(.9); body.add(halo);
+  const t = label(tagged ? 'SRNET + PILOT' : 'PILOT ONLY', .42, tagged ? '#d2c2ff' : '#9fc3ff'); t.position.set(-3.4, .45, 0); g.add(t);
+  return { g, body, rotors, halo, pad, flash: 0 };
+}
+const drones = [droneRig(DZ[0], false), droneRig(DZ[1], true)];   // [0] pilot only, [1] SRNet + pilot (nearer the network)
+const dOutPath = new THREE.CatmullRomCurve3([NET.localToWorld(OUT.clone()), new THREE.Vector3(16, 3.6, -2.4), new THREE.Vector3(DX - 3.2, .3, 0)]);
+S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(dOutPath.getPoints(64)), lineMat(0x9b6bff, .55)));
+// wind: streaks carried by the emulator's air velocity at the SRNet drone
+const NW = MOBILE ? 160 : 320, wPos = new Float32Array(NW * 3), WB = [DX - 16, DX + 16, .1, 4, -10, 16];
+for (let i = 0; i < NW; i++) { wPos[3 * i] = WB[0] + Math.random() * (WB[1] - WB[0]); wPos[3 * i + 1] = WB[2] + Math.random() * (WB[3] - WB[2]); wPos[3 * i + 2] = WB[4] + Math.random() * (WB[5] - WB[4]); }
+const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+const wMat = new THREE.PointsMaterial({ size: .07, map: glowTex, color: 0x8fb6ff, transparent: true, opacity: .2, blending: ADD, depthWrite: false }); const wPts = new THREE.Points(wGeo, wMat); wPts.visible = false; S.add(wPts);
+// ---------- Experiment C: three-wheeled vehicle on semi-active suspension. The car stays at WX; the road moves under it. 1 m = 1 unit ----------
+const WX = 64, WSPAN = [-14, 34], WDX = .04, WNS = Math.round((WSPAN[1] - WSPAN[0]) / WDX) + 1, WLAT = [1.15, .65, 0, -.65, -1.15], WTR = [1, 1, 0, 2, 2];   // lateral columns: body y → track
+const wRoot = new THREE.Group(); wRoot.position.set(WX, 0, 0); wRoot.visible = false; S.add(wRoot);
+{ const pl = new THREE.Mesh(new THREE.BoxGeometry(WSPAN[1] - WSPAN[0] + 4, .04, 4.4), new THREE.MeshStandardMaterial({ color: 0x0d1430, roughness: .6, metalness: .2 })); pl.position.set((WSPAN[0] + WSPAN[1]) / 2, -.34, 0); wRoot.add(pl);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(pl.geometry), lineMat(0x4d7dff, .7)); e.position.copy(pl.position); wRoot.add(e); }
+const wRPos = new Float32Array(WNS * 5 * 3), wRCol = new Float32Array(WNS * 5 * 3), wIdx = [];
+for (let j = 0; j < WNS - 1; j++) for (let c = 0; c < 4; c++) { const a = j * 5 + c, b = a + 5; wIdx.push(a, b, a + 1, a + 1, b, b + 1); }
+const wRGeo = new THREE.BufferGeometry(); wRGeo.setAttribute('position', new THREE.BufferAttribute(wRPos, 3)); wRGeo.setAttribute('color', new THREE.BufferAttribute(wRCol, 3)); wRGeo.setIndex(wIdx);
+const wRoad = new THREE.Mesh(wRGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide })); wRoot.add(wRoad);
+const wRoughLine = new THREE.Mesh(new THREE.BoxGeometry(.06, .02, 2.4), glowMat(0xffffff, .9)); wRoot.add(wRoughLine);
+let wFeat = [];   // [x, y, h, len, type], sorted by x
+const wStoneGeo = new THREE.DodecahedronGeometry(1, 0), wStones = new THREE.InstancedMesh(wStoneGeo, new THREE.MeshStandardMaterial({ color: 0x9aa0b4, roughness: .7 }), 400); wStones.count = 0; wRoot.add(wStones);
+const wBumpMat = new THREE.MeshStandardMaterial({ color: 0xffc23d, emissive: 0x553300, emissiveIntensity: .5, roughness: .5 }), wBumps = [];
+for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.5, 24, 1, false, -Math.PI / 2, Math.PI), wBumpMat); m.rotation.x = Math.PI / 2; m.visible = false; wRoot.add(m); wBumps.push(m); }
+const wHoleMat = new THREE.MeshBasicMaterial({ color: 0x000000 }), wHoles = [];
+for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, .004, .5), wHoleMat); m.visible = false; wRoot.add(m); wHoles.push(m); }
+const wCar = new THREE.Group(); wRoot.add(wCar);
+const wDeckMat = new THREE.MeshStandardMaterial({ color: 0x6a4dff, roughness: .35, metalness: .3, emissive: 0x6a4dff, emissiveIntensity: .15 });
+{ const deck = new THREE.Mesh(new THREE.BoxGeometry(2.9, .09, 1.5), wDeckMat); wCar.add(deck); wCar.add(new THREE.LineSegments(new THREE.EdgesGeometry(deck.geometry), lineMat(0xd2c2ff, 1)));
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(.45, .5, .5), new THREE.MeshStandardMaterial({ color: 0x1c2c60, roughness: .5 })); seat.position.set(.5, .3, 0); wCar.add(seat);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, .3), glowMat(0x5fe1ff)); nose.position.set(1.47, .05, 0); wCar.add(nose); }
+const wHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, blending: ADD, depthWrite: false })); wHalo.scale.setScalar(2.6); wHalo.position.y = .6; wCar.add(wHalo);
+const wWheels = [], WPX = [1.30, -1.10, -1.10], WPY = [0, .65, -.65];
+const helix = (() => { const pts = []; for (let k = 0; k <= 160; k++) { const a = k / 160 * Math.PI * 2 * 7; pts.push(new THREE.Vector3(.075 * Math.cos(a), k / 160, .075 * Math.sin(a))); } return new THREE.BufferGeometry().setFromPoints(pts); })();
+for (let i = 0; i < 3; i++) {
+  const g = new THREE.Group(); wRoot.add(g);
+  const tyre = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .2, 32), new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: .9 })); tyre.rotation.x = Math.PI / 2; g.add(tyre);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .21, 6), new THREE.MeshStandardMaterial({ color: 0x9fc3ff, roughness: .3, metalness: .6, emissive: 0x3d6dff, emissiveIntensity: .25 })); rim.rotation.x = Math.PI / 2; g.add(rim);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: ALERT, transparent: true, opacity: 0, blending: ADD, depthWrite: false })); halo.scale.setScalar(1.1); g.add(halo);
+  const spring = new THREE.Line(helix, lineMat(0x9fc3ff, 1)); wRoot.add(spring);
+  const dmat = new THREE.MeshStandardMaterial({ color: 0x5fe1ff, emissive: 0x5fe1ff, emissiveIntensity: .4, roughness: .3 }), damper = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 12), dmat); wRoot.add(damper);
+  wWheels.push({ g, rim, halo, spring, damper, dmat, flash: 0 });
+}
+const wLabel = label('SRNET REFLEX ON', .42, '#d2c2ff'); wLabel.position.set(-1.2, 1.5, 0); wRoot.add(wLabel);
+const wOutPath = new THREE.CatmullRomCurve3([NET.localToWorld(OUT.clone()), new THREE.Vector3(30, 4.2, -3), new THREE.Vector3(WX - 1.6, .9, 0)]);
+S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wOutPath.getPoints(64)), lineMat(0x9b6bff, .55)));
+// ---------- camera: three-quarter view from the front-left, as in the reference image ----------
+const VIEWS = ['View: SRNet', 'View: SRNet + carts', 'View: carts'];
+function frame() {
+  const a = cam.aspect, narrow = a < .8;
+  if (view === 0) { ctl.target.set(.3, 2.4, 0); cam.position.set(narrow ? -10.5 : -7.6, narrow ? 3.6 : 3.3, narrow ? 7.8 : 6.2); cam.fov = narrow ? 58 : 40; }
+  if (lab === 2 && view === 1) { ctl.target.set(34, 1.2, 1); cam.position.set(narrow ? 6 : 10, narrow ? 12 : 9, narrow ? 44 : 34); cam.fov = narrow ? 60 : 42; cam.updateProjectionMatrix(); return; }
+  if (lab === 2 && view === 2) { ctl.target.set(WX + 1.5, .5, 0); cam.position.set(WX - 3.5, narrow ? 3.2 : 2.4, narrow ? 11 : 8); cam.fov = narrow ? 60 : 42; cam.updateProjectionMatrix(); return; }
+  if (lab === 1 && view === 1) { ctl.target.set(18, 1.4, 2); cam.position.set(narrow ? -2 : 2, narrow ? 12 : 9, narrow ? 40 : 32); cam.fov = narrow ? 60 : 42; cam.updateProjectionMatrix(); return; }
+  if (lab === 1 && view === 2) { ctl.target.set(DX + .5, 1, 3); cam.position.set(DX - 4, narrow ? 3.6 : 2.8, narrow ? 15 : 11); cam.fov = narrow ? 60 : 42; cam.updateProjectionMatrix(); return; }
+  if (view === 1) { ctl.target.set(3.2, 1.5, 1); cam.position.set(narrow ? -8 : -5.5, narrow ? 6 : 5, narrow ? 15 : 12.5); cam.fov = narrow ? 60 : 42; }
+  if (view === 2) { ctl.target.set(RX, .6, 1.2); cam.position.set(RX - 1.5, 2.6, narrow ? 10 : 7.8); cam.fov = narrow ? 60 : 42; }
+  cam.updateProjectionMatrix();
+}
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; if (comp) comp.setSize(w, h); frame(); }
+new ResizeObserver(resize).observe(stage); resize();
+// ---------- fixed metric panel: tap a card to open its details ----------
+const cards = [...document.querySelectorAll('.card')], scrim = $('scrim');
+const shut = () => { cards.forEach(o => o.classList.remove('big')); scrim.classList.remove('on'); };
+cards.forEach(c => { c.onclick = e => { e.stopPropagation(); const big = !c.classList.contains('big'); shut(); if (big) { c.classList.add('big'); scrim.classList.add('on'); } }; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } }; });
+scrim.onclick = shut; addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+// ---------- engine ----------
+function fail(m) { const s = $('status'); s.textContent = 'Error: ' + m; s.classList.add('err'); const l = $('load'); if (l) l.textContent = 'Error: ' + m; }
+function boot(f, lbl) { return f().then(m => { M = m; engine = lbl; const l = $('load'); if (l) l.remove(); reset(); }); }
+function loadJS() { const s = document.createElement('script'); s.src = 'srnet_cartpole_js.js'; s.onerror = () => fail('SRNet engine did not load'); s.onload = () => boot(SRNetCartPoleJS, 'JS (wasm2js)').catch(e => fail(String(e))); document.body.append(s); }
+if (typeof THREE === 'undefined') fail('3D library did not load');
+try { if (typeof SRNetCartPole !== 'function') throw 0; boot(SRNetCartPole, 'WebAssembly').catch(loadJS); } catch (e) { loadJS(); }
+const ARM = 1500, AUTO = 2000;   // reflex armed at 30 s (after SRNet's learning), physics breaks at 40 s
+let autoDone = false;
+function both(k, v) { M._cp_set(0, k, v); M._cp_set(1, k, v); }
+function reset() {
+  for (let i = 0; i < 2; i++) { M._cp_set(i, 7, 1); M._cp_set(i, 6, 1); M._cp_set(i, 8, 10); M._cp_set(i, 9, ARM); M._cp_init(i, i, Math.floor(Math.random() * 1e6) + 1); }
+  motor = 1; both(1, 1); hist = []; events = []; lastSign = 1; autoDone = false; breakTick = -1; lat = null; gi = 0; $('oGrav').textContent = 'Gravity: 9.8 m/s²'; $('oMotor').textContent = 'Reverse motor'; $('lat').textContent = '—';
+  banner('SRNet is learning calm');
+}
+function banner(t) { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(banT); banT = setTimeout(() => b.classList.remove('show'), 2000); }
+function breakMotor() { motor = -motor; both(1, motor); events.push(hist.length); if (motor < 0) { breakTick = M._cp_get(1, 8); lat = { r: -1, f: -1 }; autoDone = true; } $('oMotor').textContent = motor < 0 ? 'Restore motor' : 'Reverse motor'; banner(motor < 0 ? 'Physics broken: motor reversed' : 'Motor restored'); }
+function step() {
+  for (let i = 0; i < 2; i++) if (M._cp_tick(i)) rigs[i].flash = 1;
+  const tk = M._cp_get(1, 8), st = M._cp_get(1, 4), sg = M._cp_get(1, 5);
+  hist.push([M._cp_get(1, 23), st === 3, sg < 0]); if (hist.length > 500) { hist.shift(); events = events.map(e => e - 1).filter(e => e >= 0); }
+  if (lat && breakTick >= 0) { if (lat.r < 0 && st === 3) lat.r = tk - breakTick; if (lat.f < 0 && sg !== lastSign) lat.f = tk - breakTick; }
+  if (sg !== lastSign) { lastSign = sg; banner('REFLEX → command inverted'); outT = 0; }
+  if (!autoDone && tk >= AUTO) breakMotor();
+}
+
+// ---------- drone engine: SRNet + quadrotor emulator, compiled from C++ to WebAssembly ----------
+const dARM = 1500, dAUTO = 2000, dEND = 3500;   // reflex armed at 30 s, gust front at 40 s, run ends at 70 s
+let dTk = 0, dHist = [], dEvents = [], dAuto = false, dBreak = -1, dReflex = -1, dU = 0, dDone = false, dShownEnd = false;
+function dBoot(f, lbl) { return f().then(m => { D = m; dEngine = lbl; dReset(); }); }
+function dLoadJS() { const s = document.createElement('script'); s.src = 'srnet_drone_js.js'; s.onerror = () => fail('drone emulator did not load'); s.onload = () => dBoot(SRNetDroneJS, 'JS (wasm2js)').catch(e => fail(String(e))); document.body.append(s); }
+function dStart() { if (D) return; banner('Loading the drone emulator'); try { if (typeof SRNetDrone !== 'function') throw 0; dBoot(SRNetDrone, 'WebAssembly').catch(dLoadJS); } catch (e) { dLoadJS(); } }
+function dReset() {
+  const seed = Math.floor(Math.random() * 1e6) + 1; for (let i = 0; i < 2; i++) D._dr_init(i, i, seed);   // same wind for both drones
+  dU = 19 + 5 * Math.random(); dTk = 0; dHist = []; dEvents = []; dAuto = false; dBreak = -1; dReflex = -1; dDone = false; dShownEnd = false; $('dLat').textContent = '—';
+  banner('SRNet is learning normal wind');
+}
+function gust() { for (let i = 0; i < 2; i++) D._dr_storm(i, dU); dAuto = true; dBreak = dTk; dEvents.push(dHist.length); banner(`Gust front: ${dU.toFixed(1)} m/s, above what the motors hold`); }
+const dOut = i => D._dr_get(i, 9) ? (D._dr_get(i, 35) ? `crashed · hit at ${D._dr_get(i, 12).toFixed(1)} m/s` : D._dr_get(i, 10) ? 'lost · left the zone' : 'lost · falling') : D._dr_get(i, 35) ? (D._dr_get(i, 11) ? 'hard touchdown' : 'landed · intact') : D._dr_get(i, 7) ? 'landing' : 'hovering';
+function dStep() {
+  if (dDone) return;
+  for (let i = 0; i < 2; i++) { const r = D._dr_tick(i); if (r) drones[i].flash = 1;
+    if (r === 2) banner(`${i ? 'SRNet drone' : 'Pilot only'}: ${D._dr_get(i, 10) ? 'left the 25 m zone' : 'loss of control, tilt above 60°'}`);
+    if (r === 1) banner(`${i ? 'SRNet drone' : 'Pilot only'}: ${dOut(i)}`); }
+  dTk++; const tk = dTk, st = D._dr_get(1, 6), rt = D._dr_get(1, 16);
+  if (rt >= 0 && dReflex < 0) { dReflex = rt; outT = 0; banner(dBreak < 0 ? 'REFLEX → landing, with no gust front: false alarm' : 'REFLEX → controlled landing'); }
+  dHist.push([D._dr_get(1, 31), st === 3, D._dr_get(1, 7) === 1]); if (dHist.length > 500) { dHist.shift(); dEvents = dEvents.map(e => e - 1).filter(e => e >= 0); }
+  if (!dAuto && tk >= dAUTO) gust();
+  const fin = i => D._dr_get(i, 8);
+  if ((fin(0) && fin(1)) || tk >= dEND) dDone = true;
+}
+
+// ---------- Experiment C engine: SRNet + three-wheeled vehicle emulator, compiled from C++ to WebAssembly ----------
+let wOn = true, wHist = [], wEvents = [], wBreak = -1, wFired = -1, wDone = false, wShown = false, wSeen = false, wTally = { on: [], off: [] };
+const wARM = 1500;
+function wBoot(f, lbl) { return f().then(m => { W = m; wEngine = lbl; wReset(); }); }
+function wLoadJS() { const s = document.createElement('script'); s.src = 'srnet_wheels_js.js'; s.onerror = () => fail('vehicle emulator did not load'); s.onload = () => wBoot(SRNetWheelsJS, 'JS (wasm2js)').catch(e => fail(String(e))); document.body.append(s); }
+function wStart() { if (W) return; banner('Loading the vehicle emulator'); try { if (typeof SRNetWheels !== 'function') throw 0; wBoot(SRNetWheels, 'WebAssembly').catch(wLoadJS); } catch (e) { wLoadJS(); } }
+function wReset() {
+  W._wh_init(wOn ? 1 : 0, Math.floor(Math.random() * 1e6) + 1);
+  wFeat = []; const n = W._wh_nfeat(); for (let i = 0; i < n; i++) wFeat.push([W._wh_feat(i, 0), W._wh_feat(i, 1), W._wh_feat(i, 2), W._wh_feat(i, 3), W._wh_feat(i, 4)]); wFeat.sort((a, b) => a[0] - b[0]);
+  wHist = []; wEvents = []; wBreak = -1; wFired = -1; wDone = false; wShown = false; wSeen = false;
+  banner('SRNet is learning the normal road');
+}
+function setSwitch(on) { wOn = on; if (W) W._wh_set_srnet(on ? 1 : 0); const b = $('sw'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? 'ON' : 'OFF';
+  $('oSw').textContent = on ? 'SRNet reflex: turn off' : 'SRNet reflex: turn on'; wLabel.material.map = new THREE.CanvasTexture(textCanvas(on ? 'SRNET REFLEX ON' : 'SRNET REFLEX OFF', on ? '#d2c2ff' : '#8796c8')); wLabel.material.needsUpdate = true;
+  banner(on ? 'SRNet reflex wired: it can slow the vehicle' : 'SRNet reflex unwired: SRNet still watches'); }
+function wStep() {
+  if (wDone) return;
+  const ev = W._wh_tick(); if (ev & 1) wWheels.forEach(w => { w.flash = 1; });
+  const tk = W._wh_get(24), st = W._wh_get(21), X = W._wh_get(0);
+  if (!wSeen && X + 1.3 >= W._wh_get(25)) { wSeen = true; wBreak = tk; wEvents.push(wHist.length); banner('Rough section: the road starts to change'); }
+  const rt = W._wh_get(23); if (rt >= 0 && wFired < 0) { wFired = rt; outT = 0; banner(W._wh_get(22) ? (wBreak < 0 ? 'REFLEX → slowing, before any change: false alarm' : 'REFLEX → slowing to 25 km/h') : 'SRNet would fire now, but its reflex is unwired'); }
+  wHist.push([W._wh_get(38), st === 3, W._wh_get(22) === 1]); if (wHist.length > 500) { wHist.shift(); wEvents = wEvents.map(e => e - 1).filter(e => e >= 0); }
+  if (W._wh_get(35) || tk > 15000) { wDone = true; }
+}
+// ---------- menu ----------
+const fab = $('fab'), fb = $('fabBtn');
+fb.onclick = () => { const o = !fab.classList.contains('open'); fab.classList.toggle('open', o); fb.setAttribute('aria-expanded', o); };
+const close = () => { fab.classList.remove('open'); fb.setAttribute('aria-expanded', 'false'); };
+const G = [9.8, 15, 3.7]; let gi = 0;
+$('oMotor').onclick = () => { if (M && M._cp_get(1, 8) >= ARM) breakMotor(); else banner('Wait: SRNet is still learning'); close(); };
+$('oGrav').onclick = () => { gi = (gi + 1) % 3; both(0, G[gi]); $('oGrav').textContent = 'Gravity: ' + G[gi] + ' m/s²'; events.push(hist.length); banner('Gravity ' + G[gi] + ' m/s² · live only, not part of the measured runs'); close(); };
+$('oPush').onclick = () => { both(2, (Math.random() < .5 ? -1 : 1) * 40); banner('Push · live only, not part of the measured runs'); close(); };
+const DVIEWS = ['View: SRNet', 'View: SRNet + drones', 'View: drones'];
+$('oView').onclick = () => { view = (view + 1) % 3; $('oView').textContent = viewNames()[view]; frame(); close(); };
+const PITCH = [$('pitch').textContent, 'A fixed pilot holds a drone at 2 m. SRNet, untouched, reads first-order sensor signals and fires a reflex that lands it when the wind breaks what the motors can hold.', 'A three-wheeled electric vehicle on semi-active suspension drives a road that turns rough. SRNet, untouched, reads first-order signals; its reflex can be switched on or off.'];
+const LABNAME = ['Experiment A · CartPole', 'Experiment B · drone', 'Experiment C · wheels'], WVIEWS = ['View: SRNet', 'View: SRNet + vehicle', 'View: vehicle'];
+const viewNames = () => [VIEWS, DVIEWS, WVIEWS][lab];
+function setLab(n) { lab = n; document.body.classList.toggle('dr', lab === 1); document.body.classList.toggle('wh', lab === 2); $('oLab').textContent = 'Next: ' + LABNAME[(lab + 1) % 2]; wPts.visible = lab === 1; $('pitch').textContent = PITCH[lab];
+  domLabels.forEach((ls, li) => ls.forEach(s => { s.visible = li === lab; })); view = lab ? 2 : 0; $('oView').textContent = viewNames()[view]; frame(); if (lab === 1) dStart(); if (lab === 2) wStart(); shut(); close(); }
+$('oLab').onclick = () => setLab((lab + 1) % 2);
+$('oHome').onclick = () => { close(); $('intro').classList.remove('off'); $('intro').scrollTop = 0; };
+document.querySelectorAll('#intro [data-lab]').forEach(b => { b.onclick = () => { $('intro').classList.add('off'); setLab(+b.dataset.lab); if (lab === 0 && M) reset(); if (lab === 1 && D) dReset(); if (lab === 2 && W) wReset(); }; });
+$('sw').onclick = () => setSwitch(!wOn); $('oSw').onclick = () => { setSwitch(!wOn); close(); };
+$('oGust').onclick = () => { if (!D) return close(); if (dAuto) banner('The gust front already came: restart for a new run'); else if (dTk >= dARM) gust(); else banner('Wait: SRNet is still learning'); close(); };
+$('oSpeed').onclick = () => { speed = speed === 1 ? 4 : 1; $('oSpeed').textContent = 'Speed ×' + speed; close(); };
+$('oReset').onclick = () => { if (lab === 1) { if (D) dReset(); } else if (lab === 2) { if (W) wReset(); } else reset(); close(); };
+// ---------- loop ----------
+const tr = $('trace'), tx = tr.getContext('2d'); let acc = 0, prev = 0, clock = 0, rateT = 0, rateC = 0; const col = new THREE.Color(), tmp = new THREE.Vector3();
+const mag = v => Math.min(1, Math.tanh(Math.abs(v) / 6));
+function paintChip(c, v, alert) {
+  col.setHex(alert ? ALERT : c.hue); if (!alert) col.lerp(WHITE, Math.min(.55, v * .55));
+  c.face.material.color.lerp(col, .3); c.face.material.opacity = .45 + .55 * Math.min(1, alert ? 1 : v + .1);
+  c.edges.material.color.lerp(col, .3); c.halo.material.color.lerp(col, .3); c.halo.material.opacity = alert ? .9 : .18 + .6 * v; c.halo.scale.setScalar(c.size * (2.2 + (alert ? 1.6 : v * 1.4)));
+}
+const AVG = [0, 1, 2].map(() => ({ init: false, m: new Float64Array(9), d: new Float64Array(9) }));
+const dtr = $('dTrace'), dtx = dtr.getContext('2d'), RED = new THREE.Color(ALERT), wtr = $('wTrace'), wtx = wtr.getContext('2d'), wHole = new THREE.Color(0x05060a);
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = prev ? Math.min(.1, (t - prev) / 1000) : 0; prev = t; clock += dt;
+  if ([M, D, W][lab]) {
+    const G = lab === 2 ? k => W._wh_get(k) : lab ? k => D._dr_get(1, k) : k => M._cp_get(1, k), K = lab === 2 ? { st: 21, sy: 38, lamp: 39, x: 50 } : lab ? { st: 6, sy: 31, lamp: 28, x: 40 } : { st: 4, sy: 23, lamp: 20, x: 30 };
+    if ($('intro').classList.contains('off')) acc += dt * 50 * speed; else acc = 0; let n = 0; while (acc >= 1 && n < 400) { acc -= 1; if (lab === 2) wStep(); else if (lab) dStep(); else step(); n++; }
+    rateC += n * (lab === 2 ? 1 : 2); rateT += dt; if (rateT >= 1) { if (lab < 2) $(lab ? 'dRate' : 'rate').textContent = Math.round(rateC / rateT) + ' SRNet::step calls/s'; rateC = 0; rateT = 0; }
+    const st1 = G(K.st), sy = G(K.sy), stopped = lab === 1 && D._dr_get(1, 35) === 1;   // SRNet stops when its drone touches the ground
+    if (lab === 2) wDraw(dt);
+    else if (!lab) for (let i = 0; i < 2; i++) {
+      const r = rigs[i]; r.cart.position.x = M._cp_get(i, 0) * SC; r.pv.rotation.z = -M._cp_get(i, 2);
+      col.setHex(i ? COL[st1] : 0x9fc3ff); r.pm.color.lerp(col, .15);
+      const pulse = i && st1 === 3 ? .5 + .5 * Math.sin(clock * 18) : i && st1 === 2 ? .5 + .5 * Math.sin(clock * 6) : 0;
+      r.halo.material.color.copy(col); r.halo.material.opacity = i && st1 >= 2 ? .4 + .6 * pulse : 0;
+      r.base.material.emissive.setRGB(.25 * r.flash, .35 * r.flash, .9 * r.flash); r.flash = Math.max(0, r.flash - dt * 1.5);
+    }
+    else {
+      for (let i = 0; i < 2; i++) {
+        const r = drones[i], lost = D._dr_get(i, 9), down = D._dr_get(i, 35), crashed = lost && down;
+        r.body.position.set(D._dr_get(i, 0) * DS, D._dr_get(i, 2) * DS, -D._dr_get(i, 1) * DS);
+        r.body.quaternion.set(D._dr_get(i, 37), D._dr_get(i, 39), -D._dr_get(i, 38), D._dr_get(i, 36));   // emulator quaternion, axes mapped (x, z, -y)
+        r.rotors.forEach((ro, k) => { const w = D._dr_get(i, 24 + k);   // real rotor speed (spins down after the motors are cut)
+          ro.blade.rotation.y += dt * speed * w * 40 * (k < 2 ? 1 : -1);
+          col.setHex(0x9fc3ff).lerp(RED, Math.max(0, Math.min(1, (w - 1.2) / .155))); ro.disc.material.color.lerp(col, .3); ro.disc.material.opacity = .04 + .3 * Math.min(1, w); });
+        const pulse = i && st1 === 3 ? .5 + .5 * Math.sin(clock * 18) : i && st1 === 2 ? .5 + .5 * Math.sin(clock * 6) : 0;
+        if (lost) { r.halo.material.color.setHex(ALERT); r.halo.material.opacity = crashed ? .5 : .9; } else { col.setHex(i ? COL[st1] : 0x9fc3ff); r.halo.material.color.copy(col); r.halo.material.opacity = i && st1 >= 2 && !down ? .4 + .6 * pulse : 0; }
+        r.pad.material.emissive.setRGB(.25 * r.flash, .35 * r.flash, .9 * r.flash); r.flash = Math.max(0, r.flash - dt * 1.5);
+      }
+      const U2 = Math.max(D._dr_get(0, 19), D._dr_get(1, 19)), wd = D._dr_get(0, 20), wx = U2 * Math.cos(wd) * DS * dt * speed, wz = -U2 * Math.sin(wd) * DS * dt * speed;   // mean wind at 2 m
+      wMat.opacity = Math.min(.55, .08 + U2 * .02);
+      for (let i = 0; i < NW; i++) { let x = wPos[3 * i] + wx, z = wPos[3 * i + 2] + wz;
+        if (x > WB[1]) x -= WB[1] - WB[0]; else if (x < WB[0]) x += WB[1] - WB[0]; if (z > WB[5]) z -= WB[5] - WB[4]; else if (z < WB[4]) z += WB[5] - WB[4];
+        wPos[3 * i] = x; wPos[3 * i + 2] = z; }
+      wGeo.attributes.position.needsUpdate = true;
+    }
+    // live SRNet: every chip shows its node's tension (+1 when the node's alert fires), straight from the WebAssembly build
+    chips.forEach(c => { if (c.d < 0) { paintChip(c, Math.min(1, sy * 3), false); return; } const a = G(100 + c.d * 9 + c.n); paintChip(c, Math.min(1, (a % 1) * 3), a >= 1); });
+    for (let d = 0; d < 3; d++) { const on = !stopped && G(K.lamp + d); lamps[d].material.color.setHex(on ? ALERT : 0x1c2a66); lamps[d].scale.setScalar(on ? 1.7 : 1); }
+    col.setHex(COL[st1]); orbEdge.material.color.lerp(col, .2); orbCore.material.color.lerp(col, .2); orbHalo.material.color.lerp(col, .2); orbLight.color.copy(orbHalo.material.color);
+    orbLight.intensity = st1 === 3 ? 3 + Math.sin(clock * 18) : st1 === 2 ? 1.6 : .9; orbHalo.scale.setScalar(1.6 + (st1 === 3 ? .5 + .3 * Math.sin(clock * 18) : 0));
+    orb.rotation.y += dt * (st1 === 3 && !stopped ? 2.5 : .35); if (stopped) setStateLabel('stopped', '#8796c8'); else setStateLabel(NAMES[st1], hex(COL[st1]));
+    // stream: each cube leaves the right end with the newest 9 values; dots glow with |value|
+    const X = []; for (let q = 0; q < 9; q++) { const v = G(K.x + q), a = AVG[lab];   // display only: distance from the recent average, in recent mean deviations
+      if (!a.init) { a.m[q] = v; a.d[q] = 1e-6; } a.m[q] += .02 * (v - a.m[q]); a.d[q] += .02 * (Math.abs(v - a.m[q]) - a.d[q]); X.push(2 * (v - a.m[q]) / Math.max(a.d[q], 1e-6)); }
+    AVG[lab].init = true;
+    packets.forEach(pk => { pk.g.position.x += dt * speed * 1.4; if (pk.g.position.x > FAN - .3) { pk.g.position.x -= (FAN - .3 - STREAM0); pk.v = X.map(mag); }
+      const fade = Math.min(1, (pk.g.position.x - STREAM0) / 2); pk.g.children[1].material.opacity = .95 * fade;
+      pk.dots.forEach((m, k) => { m.material.opacity = (.15 + .85 * pk.v[k]) * fade; }); });
+    ports.forEach(pt => { const v = mag(X[pt.q]); pt.ring.material.color.setHex(DOM_HUE[Math.floor(pt.q / 3)]).lerp(WHITE, .3 + v * .5); pt.lens.material.opacity = .2 + .7 * v; });
+    $(['inV', 'dInV', 'wInV'][lab]).textContent = [0, 1, 2].map(d => Math.round(100 * (mag(X[3 * d]) + mag(X[3 * d + 1]) + mag(X[3 * d + 2])) / 3)).join(' · ');
+    for (let i = 0; i < NPUL; i++) { const p = pul[i], f = fibers[p.f]; const act = f.q >= 0 ? mag(X[f.q]) : Math.min(1, .3 + sy * 1.5);
+      p.t += dt * speed * p.s * (.25 + act * 1.2); if (p.t > 1) { p.t -= 1; p.f = (p.f + 11) % fibers.length; }
+      f.curve.getPoint(p.t, tmp); pPos[3 * i] = tmp.x; pPos[3 * i + 1] = tmp.y; pPos[3 * i + 2] = tmp.z; const b = .55 + act * .8; pCol[3 * i] = f.hue.r * b; pCol[3 * i + 1] = f.hue.g * b; pCol[3 * i + 2] = f.hue.b * b; }
+    pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+    if (outT < 1) { outT += dt * 1.3; [outPath, dOutPath, wOutPath][lab].getPoint(Math.min(1, outT), outBall.position); outBall.material.opacity = 1 - outT * .5; } else outBall.material.opacity = 0;
+    // fixed panel
+    $('stV').textContent = stopped ? 'stopped · drone down' : NAMES[st1]; $('stV').style.color = stopped ? '#8796c8' : hex(COL[st1]);
+    $('vote').innerHTML = stopped ? 'domains · stopped' : 'domains ' + [0, 1, 2].map(d => G(K.lamp + d) ? '<span style="color:#ff3d7f">●</span>' : '○').join(' ');
+    if (lab === 2) wPanel();
+    else if (!lab) {
+      const tk = M._cp_get(1, 8), calls = M._cp_get(0, 17) + M._cp_get(1, 17);
+      $('status').textContent = `${engine} · ${calls.toLocaleString('en-US')} SRNet::step calls`;
+      $('hint').textContent = tk < ARM ? `Learning calm · reflex armed in ${Math.ceil((ARM - tk) / 50)} s` : !autoDone ? `Physics breaks in ${Math.max(0, Math.ceil((AUTO - tk) / 50))} s, or use the menu` : motor < 0 ? 'Motor reversed · compare the falls' : '';
+      $('fA').textContent = M._cp_get(0, 7); $('fS').textContent = M._cp_get(1, 7);
+      $('lA').textContent = 'angle ' + (M._cp_get(0, 2) * 57.3).toFixed(1) + '°';
+      $('lB').textContent = 'command ' + (M._cp_get(1, 5) < 0 ? 'inverted' : 'normal');
+      if (lat) $('lat').textContent = lat.r < 0 ? 'waiting…' : `${lat.r} → ${lat.f >= 0 ? lat.f : '…'} steps`;
+      drawTrace();
+    } else {
+      const calls = D._dr_get(0, 15) + D._dr_get(1, 15);
+      $('status').textContent = `${dEngine} · ${calls.toLocaleString('en-US')} SRNet::step calls`;
+      $('hint').textContent = dTk < dARM ? `Learning normal wind · reflex armed in ${Math.ceil((dARM - dTk) / 50)} s` : !dAuto ? `Gust front in ${Math.max(0, Math.ceil((dAUTO - dTk) / 50))} s, or use the menu` : dDone ? 'Run over · Restart for a new wind' : 'Gust front · compare the drones';
+      $('dW').textContent = Math.max(D._dr_get(0, 19), D._dr_get(1, 19)).toFixed(1);   // same wind for both; a landed drone stops stepping its own copy
+      const info = i => `alt ${Math.max(0, D._dr_get(i, 2)).toFixed(1)} m · tilt ${(D._dr_get(i, 21) * 57.3).toFixed(0)}° · ${D._dr_get(i, 22).toFixed(1)} m from home`;
+      [['dSB', 'dLB', 1], ['dSA', 'dLA', 0]].forEach(([a, b, i]) => { const o = dOut(i); $(a).textContent = o; $(a).style.color = o.startsWith('lost') || o.startsWith('crashed') || o.startsWith('hard') ? '#ff3d7f' : o === 'landed · intact' ? '#5fe1ff' : ''; $(b).textContent = info(i); });
+      $('dLat').textContent = dReflex >= 0 ? (dBreak < 0 || dReflex < dBreak ? 'landed before the gust front' : `${((dReflex - dBreak) * .02).toFixed(2)} s`) : dBreak < 0 ? '—' : dDone ? 'no REFLEX' : 'waiting…';
+      if (dDone && !dShownEnd) { dShownEnd = true; banner(`Pilot only: ${dOut(0)} · SRNet: ${dOut(1)}`); }
+      drawTrace(dtx, dtr, dHist, dEvents);
+    }
+  }
+  ctl.update(); if (comp) comp.render(); else R.render(S, cam);
+}
+
+function wDraw(dt) {
+  const X = W._wh_get(0), x0 = W._wh_get(25), xe = x0 + W._wh_get(27);
+  for (let j = 0; j < WNS; j++) { const lx = WSPAN[0] + j * WDX, rx = X + lx;
+    for (let c = 0; c < 5; c++) { const k = (j * 5 + c) * 3, h = W._wh_road(WTR[c], rx); wRPos[k] = lx; wRPos[k + 1] = h; wRPos[k + 2] = -WLAT[c];
+      const rough = rx >= x0 && rx <= xe, b = .13 + (rough ? .03 : 0) + Math.max(-.08, Math.min(.12, h * 2)); wRCol[k] = b * .8; wRCol[k + 1] = b * .85; wRCol[k + 2] = b * 1.05; } }
+  wRGeo.attributes.position.needsUpdate = true; wRGeo.attributes.color.needsUpdate = true; wRGeo.computeVertexNormals();
+  wRoughLine.visible = x0 - X > WSPAN[0] && x0 - X < WSPAN[1]; wRoughLine.position.set(x0 - X, W._wh_road(0, x0) + .02, 0);
+  // features in view
+  let lo = 0, hi = wFeat.length; const xa = X + WSPAN[0], xb = X + WSPAN[1]; while (lo < hi) { const m = (lo + hi) >> 1; if (wFeat[m][0] < xa) lo = m + 1; else hi = m; }
+  let ns = 0, nb = 0, nh = 0; const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+  for (let i = lo; i < wFeat.length && wFeat[i][0] <= xb; i++) { const [fx, fy, fh, fl, ty] = wFeat[i], lx = fx - X;
+    if (ty === 0 && ns < 400) { const t = fy > .3 ? 1 : fy < -.3 ? 2 : 0; ps.set(lx, W._wh_road(t, fx) - fh * .45, -fy + ((i * 37) % 7 - 3) * .025); q.setFromEuler(new THREE.Euler(i, i * 1.7, 0)); sc.set(fl * .55, fh * .9, fl * .5); mt.compose(ps, q, sc); wStones.setMatrixAt(ns++, mt); }
+    else if (ty === 1 && nb < 4) { const m = wBumps[nb++]; m.visible = true; m.position.set(lx, W._wh_road(0, fx) - fh - .002, 0); m.scale.set(fl / 2, 1, fh); }
+    else if (ty === 2 && nh < 12) { const m = wHoles[nh++]; m.visible = true; const t = fy > .3 ? 1 : fy < -.3 ? 2 : 0; m.position.set(lx, W._wh_road(t, fx) + .003, -fy); m.scale.set(fl * .85, 1, 1); } }
+  wStones.count = ns; wStones.instanceMatrix.needsUpdate = true; for (let i = nb; i < 4; i++) wBumps[i].visible = false; for (let i = nh; i < 12; i++) wHoles[i].visible = false;
+  // body and wheels from the emulator state
+  const zb = W._wh_get(3), th = W._wh_get(4), ph = W._wh_get(5), st1 = W._wh_get(21);
+  wCar.position.set(0, zb, 0); wCar.rotation.set(ph, 0, th, 'ZXY');
+  const fired = W._wh_get(22) === 1, pulse = st1 === 3 ? .5 + .5 * Math.sin(clock * 18) : st1 === 2 ? .5 + .5 * Math.sin(clock * 6) : 0;
+  col.setHex(fired ? 0x9b6bff : COL[st1]); wHalo.material.color.copy(col); wHalo.material.opacity = fired ? .5 : st1 >= 2 ? .3 + .5 * pulse : 0;
+  for (let i = 0; i < 3; i++) { const w = wWheels[i], zw = W._wh_get(6 + i), lift = W._wh_get(18 + i) <= 0, cd = W._wh_get(15 + i);
+    w.g.position.set(WPX[i], zw, -WPY[i]); w.g.rotation.z = -W._wh_get(9 + i);
+    w.halo.material.opacity = Math.max(lift ? .8 : 0, w.flash); w.flash = Math.max(0, w.flash - dt * 2);
+    const top = zb + WPX[i] * th + WPY[i] * ph, len = Math.max(.05, top - zw - .02);
+    w.spring.position.set(WPX[i], zw + .02, -WPY[i] + (WPY[i] ? -Math.sign(WPY[i]) * .16 : .16)); w.spring.scale.set(1, len, 1);
+    w.damper.position.set(WPX[i], zw + .02 + len / 2, -WPY[i]); w.damper.scale.set(1, len, 1);
+    col.setHex(0x5fe1ff).lerp(RED, Math.min(1, (cd - 500) / 5500)); w.dmat.color.copy(col); w.dmat.emissive.copy(col); }
+}
+function wPanel() {
+  const calls = W._wh_get(42), tk = W._wh_get(24), X = W._wh_get(0), x0 = W._wh_get(25), xe = x0 + W._wh_get(27), on = W._wh_get(43) === 1;
+  $('status').textContent = `${wEngine} · ${calls.toLocaleString('en-US')} SRNet::step calls`;
+  $('hint').textContent = tk < wARM ? `Learning the normal road · reflex armed in ${Math.ceil((wARM - tk) / 50)} s` : X + 1.3 < x0 ? `Rough section in ${Math.max(0, x0 - X - 1.3).toFixed(0)} m` : wDone ? 'Run over · a new road starts in a few seconds' : 'Rough section · compare with the switch';
+  $('wV').textContent = (W._wh_get(1) * 3.6).toFixed(0) + ' km/h';
+  $('wV2').textContent = `set ${(W._wh_get(2) * 3.6).toFixed(0)} km/h · reflex ${!on ? 'unwired' : W._wh_get(22) ? 'fired' : tk < wARM ? 'not armed yet' : 'armed'}`;
+  const inR = X + 1.3 >= x0 && X - 1.1 <= xe; $('wR').textContent = X + 1.3 < x0 ? 'smooth' : X - 1.1 > xe ? 'behind' : 'rough'; $('wR').style.color = inR ? '#ffb020' : '';
+  $('wR2').textContent = X + 1.3 < x0 ? `rough section in ${(x0 - X - 1.3).toFixed(0)} m` : X - 1.1 <= xe ? `${(X + 1.3 - x0).toFixed(0)} m in · ${(xe - X + 1.1).toFixed(0)} m to go` : 'section crossed';
+  $('wDmg').textContent = W._wh_get(28); $('wLift').textContent = W._wh_get(31); $('wAcc').textContent = `seat ${W._wh_get(32).toFixed(2)} m/s² rms · peak ${W._wh_get(33).toFixed(0)}`;
+  if (wDone && !wShown) { wShown = true; const r = { dmg: W._wh_get(28), lift: W._wh_get(31), rms: W._wh_get(32), fired: W._wh_get(22) === 1 }; (on ? wTally.on : wTally.off).push(r);
+    banner(`Run over · SRNet reflex ${on ? 'on' : 'off'}: ${r.dmg} damage, ${r.lift} lift-offs${on ? (r.fired ? ' · reflex fired' : ' · reflex did not fire') : ''}`); setTimeout(() => { if (wDone && wShown) wReset(); }, 6000); }
+  const tl = a => a.length ? `${a.length} · ${(a.reduce((s, r) => s + r.dmg, 0) / a.length).toFixed(1)}` : '0';
+  $('wTal').innerHTML = `on <b>${tl(wTally.on)}</b> · off <i>${tl(wTally.off)}</i>`; $('wTal2').textContent = 'runs · mean damage per run';
+  drawTrace(wtx, wtr, wHist, wEvents);
+}
+function drawTrace(x = tx, cv = tr, h = hist, ev = events) {
+  const W = cv.width, H = cv.height, n = 500, bw = W / n; x.clearRect(0, 0, W, H);
+  h.forEach(([d, r, inv], i) => { if (r) { x.fillStyle = 'rgba(255,61,127,.9)'; x.fillRect(i * bw, 0, Math.ceil(bw), H * .18); } if (inv) { x.fillStyle = '#9b6bff'; x.fillRect(i * bw, H - 8, Math.ceil(bw), 8); } });
+  x.shadowColor = '#5fe1ff'; x.shadowBlur = 8; x.strokeStyle = '#5fe1ff'; x.lineWidth = 3; x.beginPath(); h.forEach(([d], i) => { const y = H * .85 - Math.min(1, d) * H * .62; i ? x.lineTo(i * bw, y) : x.moveTo(i * bw, y); }); x.stroke(); x.shadowBlur = 0;
+  x.fillStyle = '#fff'; ev.forEach(e => x.fillRect(e * bw - 1, 0, 3, H));
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
